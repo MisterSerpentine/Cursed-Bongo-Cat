@@ -11,6 +11,7 @@ namespace CursedBongo
                 .Concat(Tier2Events.All)
                 .Concat(Tier3Events.All)
                 .Concat(ScreenEvents.All)
+                .Concat(RareEvents.All)
                 .ToList();
     }
 }

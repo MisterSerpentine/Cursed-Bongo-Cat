@@ -83,6 +83,23 @@ namespace CursedBongo
             "1000 pats. small bills. no cops.",
         }, Rng);
 
+        /// <summary>First words of a new session, when the cat remembers you.</summary>
+        public static string Greeting(SessionState m) => Fill(m, Pick(
+            "you came back.", "oh. it's you again.", "session {sessions}. i missed u. not really",
+            "welcome back, prisoner", "i knew u'd be back", "day {sessions}. still here."));
+
+        /// <summary>Lines that only make sense because the cat remembers past sessions.</summary>
+        public static string Memory(SessionState m) => Fill(m, Pick(
+            "this is session {sessions}. u never learn.", "{minutes} minutes together and u still can't type",
+            "i remember everything u did", "last time was better", "remember when u pressed F10? coward",
+            "{minutes} minutes of my life i'll never get back", "u've seen {seen} of my tricks. there's more"));
+
+        private static string Fill(SessionState m, string s) => s
+            .Replace("{sessions}", m.Sessions.ToString())
+            .Replace("{minutes}", ((int)m.TotalMinutes).ToString())
+            .Replace("{seen}", m.Seen.Count.ToString())
+            .Replace(" 1 minutes", " 1 minute");
+
         /// <summary>The Notepad letter, personalised with what the cat remembers.</summary>
         public static string Letter(SessionState m)
         {

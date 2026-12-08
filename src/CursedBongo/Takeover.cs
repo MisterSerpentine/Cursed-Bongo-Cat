@@ -25,7 +25,7 @@ namespace CursedBongo
         private Coroutine _running;
         private CatEvent _current;
         private float _now, _nextEvent = 20f, _pausedUntil, _nextFullscreenCheck, _eventStarted, _sessionPeak, _savedMinutesAt;
-        private bool _fullscreen;
+        private bool _fullscreen, _greeted;
         private string _forceOnce;
 
         public bool Running => _running != null;
@@ -92,6 +92,20 @@ namespace CursedBongo
 
         private void StartNext()
         {
+            if (!_greeted)
+            {
+                // First thing in a session: if the cat remembers you, it says so, then gets to work.
+                _greeted = true;
+                if (_c.Memory.Sessions > 1)
+                {
+                    string hi = Lines.Greeting(_c.Memory);
+                    _c.Say(hi);
+                    Plugin.Log.LogInfo($"takeover: greeting \"{hi}\"");
+                    _nextEvent = _now + 4f;
+                    return;
+                }
+            }
+
             _c.Desk.Refresh();
             var a = new Abilities
             {

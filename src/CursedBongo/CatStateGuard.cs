@@ -64,6 +64,12 @@ namespace CursedBongo
             if (bob != null) bob.timeScale = 1f;
         }
 
+        /// <summary>Every part of the cat in its photo-negative colour.</summary>
+        public void TintInverted()
+        {
+            foreach (var (img, color) in _colors) if (img) img.color = new Color(1f - color.r, 1f - color.g, 1f - color.b, color.a);
+        }
+
         public void TintAll(Color c)
         {
             foreach (var (img, _) in _colors) if (img) img.color = c;
