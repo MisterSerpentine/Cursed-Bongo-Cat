@@ -17,7 +17,6 @@ namespace CursedBongo
         private ChaosEngine _chaos;
         private DesktopLayer _desk;
         private Takeover _takeover;
-        private float _nextDbgPoll;
         private bool _failed;
         private float _nextWaitLog;
 
@@ -36,12 +35,6 @@ namespace CursedBongo
                     return;
                 }
                 if (_show == null) Build();
-
-                if (Time.unscaledTime >= _nextDbgPoll)
-                {
-                    _nextDbgPoll = Time.unscaledTime + 0.5f;
-                    RunDevCommand(DebugCommands.Take());
-                }
 
                 if (_panicKey.Update(Win32.IsKeyDown(Plugin.PanicKey.Value)))
                 {
@@ -85,27 +78,6 @@ namespace CursedBongo
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
-        }
-
-        /// <summary>Dev commands from BepInEx\cursed-debug.txt, so testing needs no keystrokes.</summary>
-        private void RunDevCommand(string cmd)
-        {
-            if (cmd == null) return;
-            if (cmd == "stretch") { _desk.Refresh(); StartCoroutine(_desk.Stretch()); }
-            else if (cmd == "unstretch") _desk.Unstretch();
-            else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); }
-            else if (cmd == "home") _desk.HopHome();
-            else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
-            else if (cmd == "abort") _takeover.AbortCurrent();
-            else if (cmd.StartsWith("event ")) _takeover.ForceNext(cmd.Substring(6).Trim());
-            else if (cmd == "nuclear") ToggleNuclear();
-            StartCoroutine(LogCatSoon());
-        }
-
-        private System.Collections.IEnumerator LogCatSoon()
-        {
-            yield return new WaitForSeconds(1f);
-            Plugin.Log.LogInfo($"dbg: cat at desktop {_desk.ToDesktop(_refs.CatRoot.position)} (window {_desk.Window}, monitor {_desk.CurrentMonitor}, active {DesktopLayer.Active}, control {_takeover.Control:0})");
         }
 
         private void OnApplicationQuit()

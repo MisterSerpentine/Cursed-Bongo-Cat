@@ -1,6 +1,7 @@
 # Cursed Bongo Cat
 
-A BepInEx mod that makes Bongo Cat deeply unwell. Personal mod for friends — not affiliated with the game.
+A BepInEx mod that makes Bongo Cat deeply unwell. You no longer control the cat. The cat is starting to
+control you. Personal mod for friends, not affiliated with the game.
 
 ## Install (for friends)
 
@@ -9,28 +10,53 @@ A BepInEx mod that makes Bongo Cat deeply unwell. Personal mod for friends — n
 3. Copy everything from the zip into that folder (next to `BongoCat.exe`).
 4. Start Bongo Cat.
 
+Upgrading from 1.x: just copy the new zip over the old files.
+
 ## What it does
 
-**Always on** (`ChaosLevel` 1–3):
-- every keypress squashes, stretches or tilts the cat
-- typing fast builds rage: red, shaking, rockets, screaming
-- random mutations every few seconds: long cat, pancake, fat, tiny, upside down, rainbow, teleport,
-  clone burst, fart, drum solo, spin-out, vibrate, creepy flicker
-- stop typing and it stalks your mouse cursor (BOO)
-- rude commentary, and roasts of whatever app you're using
+**The takeover (2.0).** The cat decides for itself when to act. It escapes its monitor and roams **all**
+your monitors, any setup: one screen, three, stacked, mixed sizes. It gets bolder the longer you use it:
 
-**F9 – the nuclear possession** (~2 minutes): ramp → frenzy → a 25-clone swarm orbiting your cursor
-while the cat DVD-bounces around → screen-filling spinning rainbow climax → implode → 60-rocket boom →
-"what?" … "anyway". Press F9 again to stop it early.
+- **Twitchy** (from the start): long cat, pancake, fat, tiny, upside down, rainbow, teleport, clones,
+  farts, drum solos, spinning, vibrating, flickering, staring at you, copying your typing, a fake second
+  cursor, peeking in from the screen edge, whispers
+- **Bold** (after ~10 min): escapes across every monitor, hopscotches from screen to screen, peekaboo,
+  a clone on every monitor, conga lines, bouncing along your taskbars, cat rain, a fake error popup whose
+  OK button runs away, alarming fake progress bars, kidnaps your mouse cursor, bullies the window you're
+  using
+- **Takeover** (after ~25 min): fake blue screen on every monitor, a ransom note for your pets, a giant
+  cat spanning your whole desk, a letter in Notepad, draws hearts with your cursor, makes your windows
+  dance, and your desktop **melts**, **shatters**, **flips upside down** or gets **eaten**
+- **Rare**: about 1 in 100. You'll know.
+
+It remembers you between sessions: it starts each day a bit bolder, greets you, and some things only
+happen after a few sessions. It never repeats one of its last 8 tricks.
+
+**Always on, too:** keypresses squash and tilt the cat, typing fast enrages it, idling makes it stalk your
+cursor, and it makes rude comments about whatever app you're using.
+
+**F9: the nuclear possession** (~2 minutes) across all monitors: frenzy → clone swarm → a giant spinning
+rainbow cat as wide as your desk → implode → 60-rocket boom → "what?" … "anyway". Press F9 again to stop
+it early.
 
 **Party sharing**: in a *private or friends-only* lobby, the cat's lines and a pat on everyone's cat at the
 climax are sent to the party, so friends without the mod see some of it. Never in public lobbies.
+
+## What it never does
+
+It's chaos, not malware. Real windows are only nudged (at most 200 px) and always put back exactly. It
+never closes, minimises or types into anything, never clicks, and never changes files, settings, the
+registry or your wallpaper. The only file it writes is the Notepad letter in `%TEMP%\CursedBongo`.
+Desktop snapshots for the melt effects stay in memory and are thrown away right after. It pauses while a
+fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a
+mouse button stops one.
 
 ## Controls and settings
 
 | | |
 |---|---|
 | F9 | start / stop the nuclear possession |
+| **F10** | **panic**: stop whatever the cat is doing and pause it for 10 minutes |
 | F1 | the game's own reset if the cat gets stuck weird |
 
 `BepInEx\config\com.cursedbongo.mod.cfg` (created on first start):
@@ -38,8 +64,15 @@ climax are sent to the party, so friends without the mod see some of it. Never i
 | Setting | Default | |
 |---|---|---|
 | `Hotkey` | `F9` | F1–F12 or A–Z |
-| `ChaosLevel` | `3` | 0 off (F9 still works), 1 mild, 2 spicy, 3 unhinged — read live, no restart |
+| `ChaosLevel` | `3` | 0 off (F9 still works), 1 mild, 2 spicy, 3 unhinged. Read live, no restart |
 | `ShareWithParty` | `true` | send lines/pats in private or friends-only lobbies |
+| `Takeover` | `true` | the cat acts on its own (false = 1.x behaviour) |
+| `MultiMonitor` | `Auto` | `Auto` roam all monitors (falls back to hopping), `HopOnly`, `Off` |
+| `RealWorldTricks` | `true` | mouse, window and Notepad tricks |
+| `PanicKey` | `F10` | |
+| `DebugEvent` | *(empty)* | testing: force one event by name every ~5 s |
+
+The cat's memory is in `BepInEx\config\CursedBongo.state.txt`. Delete it to make the cat forget you.
 
 ## Uninstall
 
@@ -50,28 +83,47 @@ Delete `winhttp.dll`, `doorstop_config.ini`, `.doorstop_version` and the `BepInE
 Bongo Cat (Unity 6000.2.8, Mono) ships *stripped* .NET class libraries. BepInEx needs classes that were
 stripped out (`System.Diagnostics.Trace`, `MethodBody`, …), so on a plain BepInEx install the game crashes
 at startup. The zip includes the unstripped **Windows** Mono class libraries in `BepInEx\unstripped_corlib`
-and points `doorstop_config.ini` at them. (The Mac/Linux build of those libraries breaks the game — it
-imports `System.Native`.) The game's own files are never modified.
+and points `doorstop_config.ini` at them. (The Mac/Linux build of those libraries breaks the game, because
+it imports `System.Native`.) The game's own files are never modified.
 
 The plugin targets **net472**, not netstandard: the game has no `netstandard.dll`.
+
+## How the monitor escape works
+
+The whole game is one transparent, borderless window on one monitor. During an event the mod stretches
+that window over the bounding box of all monitors and cuts its region to the exact monitor rectangles, so
+dead corners between differently sized monitors stay clickable. Afterwards it shrinks back to the game's
+chosen monitor. Clicks still pass through everywhere except the cat. If stretching misbehaves on a
+setup, the mod notices and falls back to hopping the window between monitors. Window moves never take
+keyboard focus.
 
 ## Building from source
 
 Needs the .NET SDK, Bongo Cat with BepInEx installed (for the reference DLLs), and a Unity 6 editor
-(for the unstripped libraries when packaging).
+(for the unstripped libraries when packaging). Close Bongo Cat before building: the build copies the
+plugin into the game folder.
 
 ```powershell
-dotnet test tests/CursedBongo.Core.Tests               # timing / rage / line logic
+dotnet test tests/CursedBongo.Core.Tests               # monitor maths, director, memory, safety rules
 dotnet build src/CursedBongo -c Release -p:GameDir="D:\SteamLibrary\steamapps\common\BongoCat"
-.\scripts\package.ps1 -Version 1.0.0                    # -> dist\CursedBongo-1.0.0.zip
+pwsh -File scripts/package.ps1 -Version 2.0.0          # -> dist\CursedBongo-2.0.0.zip
 ```
 
-The build copies the plugin into `<GameDir>\BepInEx\plugins\CursedBongo`. It compiles against the game's
-own stripped Unity DLLs, so anything Unity stripped (e.g. `Mathf.LerpAngle`) is a compile error, not a crash.
+It compiles against the game's own stripped Unity DLLs, so anything Unity stripped (e.g. `Mathf.PI`,
+`DOMoveX`, `RectTransform.offsetMin`'s setter) is a compile error, not a crash.
 
 ## Layout
 
-- `src/CursedBongo.Core` – Unity-free logic (show timeline, rage meter, line pools, share gate), unit tested
-- `src/CursedBongo` – the BepInEx plugin (chaos engine, nuclear show, effects, party sharing)
-- `tests/` – xUnit tests for Core
-- `docs/` – original design and plan
+- `src/CursedBongo.Core`: Unity-free logic (monitor layout, director, control meter, session memory,
+  real-trick safety rules, show timeline, rage meter, line pools, share gate), unit tested
+- `src/CursedBongo`: the BepInEx plugin
+  - `DesktopLayer`: stretch and hop the window
+  - `Takeover`: the cat's brain
+  - `Events/`: every event
+  - `Fakes`: drawn popups and blue screens
+  - `RealTricks`: everything that touches the real desktop
+  - `ScreenGrab`: desktop snapshots
+  - `ChaosEngine`: typing reactions, stalker, chatter
+  - `PossessionShow`: F9
+- `tests/`: xUnit tests for Core
+- `docs/`: designs and plans

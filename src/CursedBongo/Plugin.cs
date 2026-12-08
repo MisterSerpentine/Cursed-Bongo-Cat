@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace CursedBongo
 {
-    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "1.0.0")]
+    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "2.0.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource Log;

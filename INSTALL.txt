@@ -1,15 +1,24 @@
-CURSED BONGO CAT - install
+CURSED BONGO CAT 2.0 - install
 
 1. Close Bongo Cat.
 2. In Steam: right-click Bongo Cat > Manage > Browse local files.
 3. Copy EVERYTHING from this zip into that folder (next to BongoCat.exe).
-4. Start Bongo Cat. Good luck.
+   (Upgrading from 1.x? Just copy over the old files.)
+4. Start Bongo Cat. Good luck. The cat is in charge now.
 
 Controls
   F9   start the 2-minute nuclear possession (press again to stop it early)
+  F10  PANIC: stop whatever the cat is doing and pause it for 10 minutes
   F1   the game's own reset, if the cat ever gets stuck weird
 
-Too much? Open BepInEx\config\com.cursedbongo.mod.cfg (appears after the first start)
-and set ChaosLevel to 0 (off, F9 still works), 1 (mild), 2 (spicy) or 3 (unhinged, default).
+The cat roams all your monitors, moves your mouse, nudges your windows (always puts them back),
+opens Notepad to write you letters, and fakes blue screens. It never closes, types into or deletes
+anything, and pauses while a fullscreen game is in front.
+
+Too much? Open BepInEx\config\com.cursedbongo.mod.cfg (appears after the first start):
+  ChaosLevel       0 (off, F9 still works), 1 (mild), 2 (spicy) or 3 (unhinged, default)
+  RealWorldTricks  false = no mouse, window or Notepad tricks
+  MultiMonitor     Auto (roam all monitors), HopOnly, or Off (stay on one monitor)
+  Takeover         false = the cat stops acting on its own (1.x behaviour)
 
 Uninstall: delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx folder.
