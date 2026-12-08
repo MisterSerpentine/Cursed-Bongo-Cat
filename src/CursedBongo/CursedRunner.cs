@@ -79,7 +79,7 @@ namespace CursedBongo
             _show = new PossessionShow(_refs, _guard, fx, this);
             _chaos = new ChaosEngine(_refs, _guard, fx, this);
             _desk = new DesktopLayer(this);
-            var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this };
+            var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this, Fakes = new Fakes(_refs) };
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;

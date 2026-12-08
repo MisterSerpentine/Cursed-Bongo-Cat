@@ -9,6 +9,7 @@ namespace CursedBongo
         public static IReadOnlyList<CatEvent> All { get; } =
             Tier1Events.All
                 .Concat(Tier2Events.All)
+                .Concat(Tier3Events.All)
                 .ToList();
     }
 }

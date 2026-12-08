@@ -1,0 +1,101 @@
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace CursedBongo
+{
+    /// <summary>Tier 3 — Takeover: big, across all monitors.</summary>
+    public static class Tier3Events
+    {
+        public static IReadOnlyList<CatEvent> All => new[]
+        {
+            CatEvent.Of("BSOD", 3, Bsod, cooldown: 600f),
+            CatEvent.Of("Ransom", 3, Ransom, cooldown: 600f),
+        };
+
+        /// <summary>Monitors the window covers right now: all when stretched, else the current one.</summary>
+        public static List<int> CoveredMonitors(EventContext c)
+        {
+            var list = new List<int>();
+            if (c.Desk.Stretched) for (int i = 0; i < c.Desk.Layout.Monitors.Count; i++) list.Add(i);
+            else list.Add(c.Desk.CurrentMonitor);
+            return list;
+        }
+
+        /// <summary>A fake blue screen on every monitor: "Your PC ran into a cat".</summary>
+        private static IEnumerator Bsod(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            var percents = new List<TMP_Text>();
+            var blue = new Color(0.0f, 0.47f, 0.84f);
+            foreach (int m in CoveredMonitors(c))
+            {
+                var r = c.Desk.MonitorRectUnity(m);
+                var panel = c.Fakes.FullScreen(r, blue);
+                float left = -r.width * 0.5f + r.width * 0.12f;
+                Block(c, panel, ":(", 150f, left, r.height * 0.22f, 400f, 200f);
+                Block(c, panel, "Your PC ran into a cat and needs to restart. We're just collecting some cat hair, and then we'll restart for you.",
+                    30f, left, r.height * 0.02f, r.width * 0.6f, 120f);
+                percents.Add(Block(c, panel, "0% complete", 30f, left, -r.height * 0.1f, 600f, 50f));
+                var qr = c.Fakes.Panel(new Vector2(left + 70f, -r.height * 0.26f), new Vector2(140f, 140f), Color.white, panel);
+                c.Fakes.Text(qr, "=^.^=", 34f, Color.black);
+                Block(c, panel, "For more information about this issue and possible fixes, visit bongo.cat/stopcode\nStop code: CAT_ON_KEYBOARD",
+                    17f, left + 170f, -r.height * 0.26f, r.width * 0.5f, 140f);
+            }
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                int pct = Mathf.Min(100, (int)(t / 6f * 100f));
+                foreach (var p in percents) if (p) p.text = pct + "% complete";
+                yield return null;
+            }
+            c.Fakes.Clear();
+            c.Say("jk");
+            c.Fx.Punch(0.5f);
+            yield return new WaitForSeconds(1.5f);
+        }
+
+        private static TMP_Text Block(EventContext c, RectTransform panel, string text, float size, float left, float y, float w, float h)
+        {
+            var rt = c.Fakes.Panel(new Vector2(left + w * 0.5f, y), new Vector2(w, h), new Color(0, 0, 0, 0), panel);
+            return c.Fakes.Text(rt, text, size, Color.white, TextAlignmentOptions.Left);
+        }
+
+        /// <summary>A ransom note for your pets. Paying makes the cat drum. Not paying makes it gloat.</summary>
+        private static IEnumerator Ransom(EventContext c)
+        {
+            var r = c.Desk.MonitorRectUnity(c.Desk.CurrentMonitor);
+            var root = c.Fakes.Panel(r.center, new Vector2(560f, 260f), new Color(0.35f, 0.02f, 0.02f, 0.97f), raycast: true);
+            var title = c.Fakes.Panel(new Vector2(0f, 95f), new Vector2(540f, 50f), new Color(0, 0, 0, 0), root);
+            c.Fakes.Text(title, "<b>YOUR PETS HAVE BEEN ENCRYPTED</b>", 26f, new Color(1f, 0.85f, 0.2f));
+            var bodyRt = c.Fakes.Panel(new Vector2(0f, 38f), new Vector2(520f, 56f), new Color(0, 0, 0, 0), root);
+            c.Fakes.Text(bodyRt, Lines.Ransom.Next(), 19f, Color.white);
+            var countRt = c.Fakes.Panel(new Vector2(0f, -22f), new Vector2(200f, 50f), new Color(0, 0, 0, 0), root);
+            var count = c.Fakes.Text(countRt, "10", 40f, new Color(1f, 0.85f, 0.2f));
+            var btnRt = c.Fakes.Panel(new Vector2(0f, -85f), new Vector2(160f, 46f), new Color(0.95f, 0.75f, 0.1f), root, raycast: true);
+            c.Fakes.Text(btnRt, "<b>PAY</b>", 22f, Color.black);
+            bool paid = false;
+            btnRt.gameObject.AddComponent<Button>().onClick.AddListener(() => paid = true);
+            c.Fx.Shake(10f, 0.4f);
+
+            for (float t = 10f; t > 0f && !paid; t -= Time.deltaTime)
+            {
+                count.text = "<b>" + Mathf.CeilToInt(t) + "</b>";
+                yield return null;
+            }
+            c.Fakes.Clear();
+            if (paid)
+            {
+                c.Say("pleasure doing business");
+                for (int i = 0; i < 20; i++) { c.Fx.SelfTap(); c.Fx.Punch(0.2f); yield return new WaitForSeconds(0.05f); }
+            }
+            else
+            {
+                c.Say("too late. ur pets are mine now");
+                c.Fx.Hearts(8);
+                yield return new WaitForSeconds(1.5f);
+            }
+        }
+    }
+}

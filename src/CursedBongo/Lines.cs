@@ -51,6 +51,38 @@ namespace CursedBongo
             "fine.", "coward", "ok ok jeez", "i'll be back", "ur no fun", "remember this",
         }, Rng);
 
+        /// <summary>"title|body" pairs for the fake error popup.</summary>
+        public static readonly LinePool ErrorPopup = new LinePool(new[]
+        {
+            "BongoCat.exe|BongoCat.exe has stopped your computer.",
+            "Windows|Your keyboard is too sticky. Clean it, animal.",
+            "Critical Error|Not enough cat. Please insert more cat.",
+            "System32|The cat has eaten System32. Continue anyway?",
+            "Microsoft Defender|Threat found: you.",
+            "Disk Error|Disk C: is full of hairballs.",
+            "Windows Update|Installing update 1 of 69: more bongos.",
+        }, Rng);
+
+        public static readonly LinePool Progress = new LinePool(new[]
+        {
+            "uploading browser history to mom...", "deleting System32...", "selling ur data to raccoons...",
+            "replacing all fonts with comic sans...", "emailing ur boss ur search history...", "mining bongocoin...",
+            "downloading more RAM...", "posting ur worst selfie on linkedin...", "formatting C: ...",
+        }, Rng);
+
+        public static readonly LinePool Whisper = new LinePool(new[]
+        {
+            "psst", "hey", "behind you", "jk", "i know what u did", "don't look", "it's in the walls",
+            "ur fly is open", "i licked ur screen", "shhh", "they're watching",
+        }, Rng);
+
+        public static readonly LinePool Ransom = new LinePool(new[]
+        {
+            "send 1000 pats to the bongo wallet or ur cat gets it",
+            "pay 1000 pats within 10 seconds or i eat ur save file",
+            "1000 pats. small bills. no cops.",
+        }, Rng);
+
         public static string Roast(string category)
         {
             switch (category)

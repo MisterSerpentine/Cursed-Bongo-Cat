@@ -25,6 +25,7 @@ namespace CursedBongo
         public Sprite HeartSprite;
 
         private TMP_Text _speechText;
+        public TMP_Text SpeechText => _speechText;
         private MethodInfo _showSpeech;
         private static readonly FieldInfo BobSequenceField = AccessTools.Field(typeof(CatBobbing), "_sequence");
 

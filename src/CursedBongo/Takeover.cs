@@ -43,6 +43,12 @@ namespace CursedBongo
             _director = new Director(catalog.Select(e => e.Spec).ToList(), new System.Random());
             _memoryPath = memoryPath;
 
+            ctx.R.Cat.OnTap.AddListener(_ =>
+            {
+                ctx.RecentTaps.Add(Time.unscaledTime);
+                if (ctx.RecentTaps.Count > 40) ctx.RecentTaps.RemoveAt(0);
+            });
+
             var mem = SessionMemory.Load(memoryPath);
             float start = SessionMemory.StartingControl(mem);
             mem.Sessions++;

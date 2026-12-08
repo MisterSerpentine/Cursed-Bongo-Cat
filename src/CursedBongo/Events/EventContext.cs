@@ -15,6 +15,13 @@ namespace CursedBongo
         public DesktopLayer Desk;
         public MonoBehaviour Host;
         public SessionState Memory;
+        public Fakes Fakes;
+
+        /// <summary>Unscaled times of the most recent cat taps (newest last), for Mimic.</summary>
+        public readonly List<float> RecentTaps = new List<float>();
+
+        /// <summary>Extra undo steps an event registers; CleanUp runs and clears them.</summary>
+        public readonly List<Action> OnCleanUp = new List<Action>();
 
         /// <summary>1 at level 1, 2 at level 2, 3.5 at level 3.</summary>
         public float Intensity
@@ -55,6 +62,9 @@ namespace CursedBongo
         /// <summary>Puts everything back: window home, cat home, clones gone. Safe to call any number of times.</summary>
         public void CleanUp()
         {
+            foreach (var undo in OnCleanUp.ToArray()) Try(undo);
+            OnCleanUp.Clear();
+            Try(() => Fakes?.Clear());
             Try(() => Desk.ReturnHomeNow());
             Try(() => G.Restore(R));
             Try(() => Fx.ForgetTilts());

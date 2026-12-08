@@ -23,7 +23,106 @@ namespace CursedBongo
             CatEvent.Of("SpinOut", 1, SpinOut),
             CatEvent.Of("Vibrate", 1, Vibrate),
             CatEvent.Of("Flicker", 1, Flicker),
+            CatEvent.Of("Stare", 1, Stare, cooldown: 120f),
+            CatEvent.Of("Mimic", 1, Mimic, cooldown: 120f),
+            CatEvent.Of("FakeCursor", 1, FakeCursor, cooldown: 120f),
+            CatEvent.Of("Peek", 1, Peek, cooldown: 90f),
+            CatEvent.Of("Whisper", 1, Whisper, cooldown: 90f),
         };
+
+        /// <summary>Dead silent, follows your cursor with its whole body for 10 seconds.</summary>
+        private static IEnumerator Stare(EventContext c)
+        {
+            for (float t = 0; t < 10f; t += Time.deltaTime) { c.Fx.LookAtCursor(c.Root, 70f, 0.08f); yield return null; }
+            c.Say("...");
+            yield return new WaitForSeconds(1.5f);
+        }
+
+        /// <summary>Replays your recent typing rhythm back at you, two seconds late.</summary>
+        private static IEnumerator Mimic(EventContext c)
+        {
+            if (c.RecentTaps.Count < 5)
+            {
+                c.Say("type something. i dare u");
+                yield return new WaitForSeconds(5f);
+            }
+            var taps = new List<float>(c.RecentTaps);
+            if (taps.Count > 20) taps = taps.GetRange(taps.Count - 20, 20);
+            if (taps.Count < 3) for (int i = 0; i < 12; i++) taps.Add(i * Random.Range(0.08f, 0.3f)); // nothing to copy: freestyle
+            c.Say("u type like this:");
+            yield return new WaitForSeconds(2f);
+            for (int i = 0; i < taps.Count; i++)
+            {
+                c.Fx.SelfTap();
+                c.Fx.Punch(0.15f);
+                if (i + 1 < taps.Count) yield return new WaitForSeconds(Mathf.Clamp(taps[i + 1] - taps[i], 0.03f, 0.5f));
+            }
+            yield return new WaitForSeconds(0.5f);
+            c.Say("pathetic");
+            yield return new WaitForSeconds(1f);
+        }
+
+        /// <summary>A second cursor shadows yours, badly, then wanders off on its own.</summary>
+        private static IEnumerator FakeCursor(EventContext c)
+        {
+            var cur = c.Fakes.FakeCursor();
+            Vector3 offset = new Vector3(Random.Range(40f, 90f), Random.Range(-60f, -20f), 0f);
+            cur.position = (Vector3)Win32.CursorUnityPos() + offset;
+            for (float t = 0; t < 7f; t += Time.deltaTime)
+            {
+                Vector3 target = (Vector3)Win32.CursorUnityPos() + offset;
+                cur.position = Vector3.Lerp(cur.position, target, 4f * Time.deltaTime);
+                yield return null;
+            }
+            c.Say("which one is real?");
+            Vector3 away = c.Desk.RandomPoint(80);
+            for (float t = 0; t < 3f; t += Time.deltaTime) { cur.position = Vector3.Lerp(cur.position, away, 2f * Time.deltaTime); yield return null; }
+        }
+
+        /// <summary>Slides off the nearest edge of its monitor and peeks back in, twice.</summary>
+        private static IEnumerator Peek(EventContext c)
+        {
+            var root = c.Root;
+            Vector3 start = root.position;
+            var r = c.Desk.MonitorRectUnity(c.Desk.CurrentMonitor);
+            bool left = start.x - r.xMin < r.xMax - start.x;
+            float w = root is RectTransform rt ? rt.rect.width * root.lossyScale.x : 200f;
+            if (w < 50f) w = 200f;
+            float hidden = left ? r.xMin - w * 0.6f : r.xMax + w * 0.6f;
+            float peek = left ? r.xMin + w * 0.05f : r.xMax - w * 0.05f;
+
+            root.DOMove(new Vector3(hidden, start.y, start.z), 0.5f).SetEase(Ease.InBack);
+            yield return new WaitForSeconds(1.5f);
+            for (int i = 0; i < 2; i++)
+            {
+                root.DOMove(new Vector3(peek, start.y, start.z), 0.4f).SetEase(Ease.OutQuad);
+                c.Fx.SetTilt(root, left ? -25f : 25f);
+                if (i == 1) c.Say("hi");
+                yield return new WaitForSeconds(1.2f);
+                root.DOMove(new Vector3(hidden, start.y, start.z), 0.25f).SetEase(Ease.InQuad);
+                yield return new WaitForSeconds(1.5f);
+            }
+            c.Fx.SetTilt(root, 0f);
+            root.DOMove(start, 0.6f).SetEase(Ease.OutBack);
+            yield return new WaitForSeconds(0.7f);
+        }
+
+        /// <summary>Three tiny-text whispers in a row.</summary>
+        private static IEnumerator Whisper(EventContext c)
+        {
+            var speech = c.R.Speech ? c.R.Speech.transform : null;
+            if (speech)
+            {
+                var scale = speech.localScale;
+                speech.localScale = scale * 0.6f;
+                c.OnCleanUp.Add(() => { if (speech) speech.localScale = scale; });
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                c.Say(Lines.Whisper.Next());
+                yield return new WaitForSeconds(2.2f);
+            }
+        }
 
         private static IEnumerator LongCat(EventContext c)
         {
