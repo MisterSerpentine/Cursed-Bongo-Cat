@@ -79,6 +79,7 @@ namespace CursedBongo
 
             if (Running)
             {
+                FollowSpeech();
                 if (_now - _eventStarted > MaxEventSeconds) { Plugin.Log.LogWarning($"takeover: {_current?.Spec.Name} ran too long, aborting"); AbortCurrent(); }
                 return;
             }
@@ -116,7 +117,30 @@ namespace CursedBongo
             _current = ev;
             _eventStarted = _now;
             BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+            CaptureSpeech();
             _running = _c.Host.StartCoroutine(Wrap(ev));
+        }
+
+        // The speech bubble belongs to the cat's frame, not the cat: while an event moves the cat around,
+        // keep the bubble at the same offset from it, and put it back afterwards.
+        private Transform _speech;
+        private Vector3 _speechStartWorld, _rootStartWorld, _speechLocal;
+
+        private void CaptureSpeech()
+        {
+            _speech = _c.R.Speech ? _c.R.Speech.transform : null;
+            if (!_speech || !_c.Root) return;
+            _speechStartWorld = _speech.position;
+            _rootStartWorld = _c.Root.position;
+            _speechLocal = _speech.localPosition;
+            var s = _speech; var local = _speechLocal;
+            _c.OnCleanUp.Add(() => { if (s) s.localPosition = local; });
+        }
+
+        private void FollowSpeech()
+        {
+            if (!_speech || !_c.Root) return;
+            _speech.position = _speechStartWorld + (_c.Root.position - _rootStartWorld);
         }
 
         private IEnumerator Wrap(CatEvent ev)

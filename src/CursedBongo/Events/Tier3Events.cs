@@ -1,5 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
+using CursedBongo.Core;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -13,7 +15,34 @@ namespace CursedBongo
         {
             CatEvent.Of("BSOD", 3, Bsod, cooldown: 600f),
             CatEvent.Of("Ransom", 3, Ransom, cooldown: 600f),
+            CatEvent.Of("Giant", 3, Giant, cooldown: 600f, needs: Needs.Stretch),
         };
+
+        /// <summary>Grows until it spans every monitor and watches you.</summary>
+        private static IEnumerator Giant(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            var root = c.Root;
+            Vector3 start = root.position;
+            var b = c.Desk.Layout.Bounds;
+            Vector3 centre = c.Desk.Clamp(new Vector3(b.Width / 2f, b.Height / 2f, 0f));
+            float factor = Mathf.Clamp(b.Width / c.CatWidth, 2f, 40f);
+            root.DOKill();
+            root.DOMove(centre, 1.2f).SetEase(Ease.InOutCubic);
+            root.DOScale(c.G.HomeScale * factor, 2.2f).SetEase(Ease.InOutCubic);
+            c.Fx.SetBobSpeed(0.3f);
+            yield return new WaitForSeconds(2.3f);
+            c.Say("you work for me now");
+            for (float t = 0; t < 8f; t += Time.deltaTime)
+            {
+                c.Fx.LookAtCursor(root, 25f, 0.05f);
+                if (Random.value < 0.01f) c.Fx.SelfTap();
+                yield return null;
+            }
+            root.DOScale(c.G.HomeScale, 1f).SetEase(Ease.InBack);
+            root.DOMove(start, 1f);
+            yield return new WaitForSeconds(1.1f);
+        }
 
         /// <summary>Monitors the window covers right now: all when stretched, else the current one.</summary>
         public static List<int> CoveredMonitors(EventContext c)

@@ -15,7 +15,172 @@ namespace CursedBongo
             CatEvent.Of("Hopscotch", 2, Hopscotch, cooldown: 180f, needs: Needs.MultiMonitor),
             CatEvent.Of("ErrorPopup", 2, ErrorPopup, cooldown: 150f),
             CatEvent.Of("ProgressBar", 2, ProgressBar, cooldown: 150f),
+            CatEvent.Of("Peekaboo", 2, Peekaboo, cooldown: 180f, needs: Needs.Stretch | Needs.MultiMonitor),
+            CatEvent.Of("CloneEveryMonitor", 2, CloneEveryMonitor, cooldown: 180f, needs: Needs.Stretch),
+            CatEvent.Of("Conga", 2, Conga, cooldown: 240f, needs: Needs.Stretch),
+            CatEvent.Of("Gravity", 2, Gravity, cooldown: 180f, needs: Needs.Stretch),
+            CatEvent.Of("CatRain", 2, CatRain, cooldown: 240f, needs: Needs.Stretch),
         };
+
+        /// <summary>Pops up on another monitor; when your cursor gets close it ducks away and pops up elsewhere.</summary>
+        private static IEnumerator Peekaboo(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            if (!c.Desk.Stretched) yield break;
+            var root = c.Root;
+            var home = c.G.HomeScale;
+            Vector3 start = root.position;
+            for (int round = 0; round < 4; round++)
+            {
+                root.DOKill();
+                root.DOScale(Vector3.zero, 0.15f);
+                yield return new WaitForSeconds(0.2f);
+                int m = c.OtherMonitor();
+                if (m < 0) break;
+                root.position = c.PointOn(m, 0.15f);
+                root.DOScale(home, 0.25f).SetEase(Ease.OutBack);
+                c.Say(round == 0 ? "peekaboo" : Lines.Taunt.Next());
+                for (float t = 0; t < 4f; t += Time.deltaTime)
+                {
+                    c.Fx.LookAtCursor(root, 40f);
+                    if (((Vector2)root.position - Win32.CursorUnityPos()).magnitude < 300f) { c.Say("eek"); break; }
+                    yield return null;
+                }
+            }
+            root.DOKill();
+            root.DOScale(Vector3.zero, 0.15f);
+            yield return new WaitForSeconds(0.2f);
+            root.position = start;
+            root.DOScale(home, 0.25f).SetEase(Ease.OutBack);
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        /// <summary>One clone in the middle of every monitor, all staring at your cursor.</summary>
+        private static IEnumerator CloneEveryMonitor(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            var clones = new List<Transform>();
+            foreach (int m in Tier3Events.CoveredMonitors(c))
+                clones.AddRange(c.Fx.SpawnClones(1, c.Desk.MonitorCenterUnity(m)));
+            foreach (var t in clones) if (t) { var s = t.localScale; t.localScale = Vector3.zero; t.DOScale(s * 1.6f, 0.4f).SetEase(Ease.OutBack); }
+            c.Say("we are everywhere");
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                foreach (var cl in clones) c.Fx.LookAtCursor(cl, 60f, 0.1f);
+                c.Fx.LookAtCursor(c.Root, 60f, 0.1f);
+                yield return null;
+            }
+            foreach (var cl in clones)
+            {
+                if (!cl) continue;
+                c.Fx.Hearts(3, cl.position);
+                Object.Destroy(cl.gameObject);
+                yield return new WaitForSeconds(0.15f);
+            }
+        }
+
+        /// <summary>A train of clones snakes through every monitor behind the cat.</summary>
+        private static IEnumerator Conga(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            var root = c.Root;
+            Vector3 start = root.position;
+            var path = new List<Vector3> { start };
+            var order = new List<int>();
+            for (int i = 0; i < c.Desk.Layout.Monitors.Count; i++) order.Add(i);
+            order.Sort((a, b) => c.Desk.MonitorCenterUnity(a).x.CompareTo(c.Desk.MonitorCenterUnity(b).x));
+            foreach (int m in order) { path.Add(c.PointOn(m, 0.25f)); path.Add(c.PointOn(m, 0.25f)); }
+            for (int i = order.Count - 1; i >= 0; i--) path.Add(c.PointOn(order[i], 0.25f));
+            path.Add(start);
+
+            int n = Mathf.RoundToInt(8 + 4 * c.Intensity);
+            var clones = c.Fx.SpawnClones(n, start);
+            var trail = new List<Vector3>();
+            const float speed = 1100f, spacing = 0.12f;
+            c.Say("CONGA");
+            float time = 0f;
+            for (int seg = 0; seg + 1 < path.Count; seg++)
+            {
+                Vector3 a = path[seg], b = path[seg + 1];
+                float dur = Mathf.Max(0.1f, (b - a).magnitude / speed);
+                for (float t = 0; t < dur; t += Time.deltaTime)
+                {
+                    root.position = Vector3.Lerp(a, b, t / dur);
+                    trail.Add(root.position);
+                    time += Time.deltaTime;
+                    float fps = trail.Count / Mathf.Max(0.01f, time);
+                    for (int i = 0; i < clones.Count; i++)
+                    {
+                        if (!clones[i]) continue;
+                        int lag = Mathf.RoundToInt((i + 1) * spacing * fps);
+                        clones[i].position = trail[Mathf.Max(0, trail.Count - 1 - lag)];
+                    }
+                    if (Random.value < 0.03f) c.Fx.SelfTap();
+                    yield return null;
+                }
+            }
+            foreach (var cl in clones) if (cl) { c.Fx.Hearts(1, cl.position); Object.Destroy(cl.gameObject); }
+            yield return new WaitForSeconds(0.3f);
+        }
+
+        /// <summary>Drops to the bottom of its monitor and bounces along the bottoms of all monitors and back.</summary>
+        private static IEnumerator Gravity(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            var root = c.Root;
+            Vector3 start = root.position;
+            float half = c.CatWidth * 0.4f;
+            float Floor(float x) => c.Desk.MonitorRectUnity(c.MonitorAt(new Vector3(x, start.y, 0f))).yMin + half;
+
+            c.Say("weeeee");
+            root.DOKill();
+            root.DOMove(new Vector3(start.x, Floor(start.x), 0f), 0.8f).SetEase(Ease.OutBounce);
+            yield return new WaitForSeconds(0.9f);
+
+            var b = c.Desk.Layout.Bounds;
+            float minX = half, maxX = b.Width - half;
+            float x = start.x, dir = Random.value < 0.5f ? -1f : 1f;
+            for (float t = 0; t < 6f; t += Time.deltaTime)
+            {
+                x += dir * 900f * Time.deltaTime;
+                if (x < minX || x > maxX) { dir = -dir; x = Mathf.Clamp(x, minX, maxX); c.Fx.Punch(0.3f); }
+                float hop = Mathf.Abs(Mathf.Sin(t * 7f)) * 160f * (1f - t / 7f);
+                root.position = new Vector3(x, Floor(x) + hop, 0f);
+                c.Fx.SetTilt(root, Mathf.Sin(t * 14f) * 15f);
+                yield return null;
+            }
+            c.Fx.SetTilt(root, 0f);
+            root.DOMove(start, 0.8f).SetEase(Ease.OutBack);
+            yield return new WaitForSeconds(0.9f);
+        }
+
+        /// <summary>It's raining cats. On every monitor.</summary>
+        private static IEnumerator CatRain(EventContext c)
+        {
+            yield return c.Desk.Stretch();
+            c.Say("it's raining me");
+            var monitors = Tier3Events.CoveredMonitors(c);
+            int total = Mathf.RoundToInt(10 * c.Intensity);
+            for (int i = 0; i < total; i++)
+            {
+                var r = c.Desk.MonitorRectUnity(monitors[Random.Range(0, monitors.Count)]);
+                float x = Random.Range(r.xMin + 60f, r.xMax - 60f);
+                var drop = c.Fx.SpawnClones(1, new Vector3(x, r.yMax + 80f, 0f));
+                foreach (var t in drop)
+                {
+                    var tt = t;
+                    tt.DOMove(new Vector3(x, r.yMin + 60f, 0f), Random.Range(0.9f, 1.5f)).SetEase(Ease.InQuad).OnComplete(() =>
+                    {
+                        if (!tt) return;
+                        c.Fx.Hearts(1, tt.position);
+                        Object.Destroy(tt.gameObject);
+                    });
+                    tt.DOLocalRotate(new Vector3(0, 0, Random.Range(-360f, 360f)), 1.5f, RotateMode.LocalAxisAdd);
+                }
+                yield return new WaitForSeconds(3f / total);
+            }
+            yield return new WaitForSeconds(1.8f);
+        }
 
         /// <summary>A fake error dialog whose OK button runs away from the cursor.</summary>
         private static IEnumerator ErrorPopup(EventContext c)

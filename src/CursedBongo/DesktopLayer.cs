@@ -138,7 +138,8 @@ namespace CursedBongo
 
         private void MoveTo(int monitor)
         {
-            TransparentWindow.OSInstance?.MoveWindowToMonitor(monitor);
+            if (_hwnd != IntPtr.Zero && monitor >= 0 && monitor < Layout.Monitors.Count) Native.PlaceOnMonitor(_hwnd, Layout.Monitors[monitor]);
+            else TransparentWindow.OSInstance?.MoveWindowToMonitor(monitor);
             CurrentMonitor = monitor;
             _window = Native.WindowRect(_hwnd);
             UpdateActive();

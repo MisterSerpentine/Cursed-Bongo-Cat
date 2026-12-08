@@ -22,6 +22,7 @@ namespace CursedBongo
         [DllImport("gdi32.dll")] private static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
         [DllImport("gdi32.dll")] private static extern int CombineRgn(IntPtr dest, IntPtr a, IntPtr b, int mode);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
+        [DllImport("gdi32.dll")] private static extern IntPtr CreatePolygonRgn(POINT[] pts, int count, int mode);
         [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
         [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
@@ -64,6 +65,24 @@ namespace CursedBongo
                 DeleteObject(one);
             }
             if (SetWindowRgn(h, all, true) == 0) DeleteObject(all); // on success the window owns the region
+        }
+
+        /// <summary>
+        /// Same placement as the game's own MoveWindowToMonitor (1px above the monitor, region minus one corner
+        /// pixel so Windows doesn't treat it as a fullscreen app), but without activating the window: the game's
+        /// version steals keyboard focus from whatever app the user is typing in.
+        /// </summary>
+        public static void PlaceOnMonitor(IntPtr h, IntRect m)
+        {
+            SetWindowPos(h, IntPtr.Zero, m.Left, m.Top - 1, m.Width, m.Height, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            int w = m.Width, hh = m.Height;
+            var pts = new[]
+            {
+                new POINT { X = 1, Y = 0 }, new POINT { X = w, Y = 0 }, new POINT { X = w, Y = hh },
+                new POINT { X = 0, Y = hh }, new POINT { X = 0, Y = 1 }, new POINT { X = 1, Y = 1 },
+            };
+            IntPtr rgn = CreatePolygonRgn(pts, pts.Length, 1);
+            if (rgn != IntPtr.Zero && SetWindowRgn(h, rgn, true) == 0) DeleteObject(rgn);
         }
 
         public static (int x, int y) Cursor() => GetCursorPos(out var p) ? (p.X, p.Y) : (0, 0);

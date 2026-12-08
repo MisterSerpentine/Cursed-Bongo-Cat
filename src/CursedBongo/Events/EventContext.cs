@@ -31,6 +31,30 @@ namespace CursedBongo
 
         public Transform Root => Fx.Root;
 
+        /// <summary>The cat's on-screen width in pixels (200 if unknown).</summary>
+        public float CatWidth
+        {
+            get
+            {
+                float w = Root is RectTransform rt ? rt.rect.width * Mathf.Abs(Root.lossyScale.x) : 0f;
+                return w > 20f ? w : 200f;
+            }
+        }
+
+        /// <summary>The monitor (index) whose Unity rect contains p, else the nearest one.</summary>
+        public int MonitorAt(Vector3 p)
+        {
+            int best = Desk.CurrentMonitor; float bestD = float.MaxValue;
+            for (int i = 0; i < Desk.Layout.Monitors.Count; i++)
+            {
+                var r = Desk.MonitorRectUnity(i);
+                if (r.Contains(p)) return i;
+                float dx = Mathf.Max(Mathf.Max(r.xMin - p.x, 0f), p.x - r.xMax), dy = Mathf.Max(Mathf.Max(r.yMin - p.y, 0f), p.y - r.yMax);
+                if (dx * dx + dy * dy < bestD) { bestD = dx * dx + dy * dy; best = i; }
+            }
+            return best;
+        }
+
         public void Say(string s) => PartyShare.Say(R, s);
 
         /// <summary>A random monitor index other than the one the window is on (or -1 with one monitor).</summary>
