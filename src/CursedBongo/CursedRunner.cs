@@ -50,11 +50,7 @@ namespace CursedBongo
                     _takeover.Panic();
                 }
 
-                if (_hotkey.Update(Win32.IsKeyDown(Plugin.Hotkey.Value)))
-                {
-                    if (_show.Running) _show.Abort();
-                    else { _takeover.AbortCurrent(); _chaos.Cancel(); _show.Start(); }
-                }
+                if (_hotkey.Update(Win32.IsKeyDown(Plugin.Hotkey.Value))) ToggleNuclear();
 
                 float dt = Time.unscaledDeltaTime;
                 _chaos.Paused = _show.Running;
@@ -72,13 +68,19 @@ namespace CursedBongo
             }
         }
 
+        private void ToggleNuclear()
+        {
+            if (_show.Running) _show.Abort();
+            else { _takeover.AbortCurrent(); _chaos.Cancel(); _show.Start(); }
+        }
+
         private void Build()
         {
             _guard.CaptureHome(_refs);
             var fx = new CursedFx(_refs, _guard);
-            _show = new PossessionShow(_refs, _guard, fx, this);
-            _chaos = new ChaosEngine(_refs, _guard, fx, this);
             _desk = new DesktopLayer(this);
+            _show = new PossessionShow(_refs, _guard, fx, this, _desk);
+            _chaos = new ChaosEngine(_refs, _guard, fx, this);
             var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this, Fakes = new Fakes(_refs), Real = new RealTricks(_desk) };
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
@@ -96,6 +98,7 @@ namespace CursedBongo
             else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
             else if (cmd == "abort") _takeover.AbortCurrent();
             else if (cmd.StartsWith("event ")) _takeover.ForceNext(cmd.Substring(6).Trim());
+            else if (cmd == "nuclear") ToggleNuclear();
             StartCoroutine(LogCatSoon());
         }
 

@@ -15,6 +15,8 @@ namespace CursedBongo
         private readonly CatStateGuard _g;
         private readonly CursedFx _fx;
         private readonly MonoBehaviour _host;
+        private readonly DesktopLayer _desk;
+        private Coroutine _stretch;
 
         private float _t;
         private Act _act;
@@ -27,9 +29,36 @@ namespace CursedBongo
 
         public bool Running { get; private set; }
 
-        public PossessionShow(GameRefs r, CatStateGuard g, CursedFx fx, MonoBehaviour host)
+        public PossessionShow(GameRefs r, CatStateGuard g, CursedFx fx, MonoBehaviour host, DesktopLayer desk)
         {
-            _r = r; _g = g; _fx = fx; _host = host;
+            _r = r; _g = g; _fx = fx; _host = host; _desk = desk;
+        }
+
+        /// <summary>The monitors the window covers, in Unity coordinates (all of them while stretched).</summary>
+        private List<Rect> Screens()
+        {
+            var list = new List<Rect>();
+            if (_desk != null && _desk.Stretched) for (int i = 0; i < _desk.Layout.Monitors.Count; i++) list.Add(_desk.MonitorRectUnity(i));
+            else if (_desk != null) list.Add(_desk.MonitorRectUnity(_desk.CurrentMonitor));
+            else list.Add(new Rect(0, 0, Screen.width, Screen.height));
+            return list;
+        }
+
+        private static bool OnAny(List<Rect> screens, Vector3 p, float margin)
+        {
+            foreach (var r in screens)
+                if (p.x >= r.xMin + margin && p.x <= r.xMax - margin && p.y >= r.yMin + margin && p.y <= r.yMax - margin) return true;
+            return false;
+        }
+
+        private float CatWidth
+        {
+            get
+            {
+                var root = _r.CatRoot;
+                float w = root is RectTransform rt ? rt.rect.width * Mathf.Abs(root.lossyScale.x) : 0f;
+                return w > 20f ? w : 200f;
+            }
         }
 
         public void Start()
@@ -41,6 +70,11 @@ namespace CursedBongo
             _clones.Clear();
             Running = true;
             OnDemandRenderHelper.Instance?.ResumeRendering();
+            if (_desk != null)
+            {
+                _desk.Refresh();
+                if (_desk.StretchAvailable && _desk.Layout.Monitors.Count > 1) _stretch = _host.StartCoroutine(_desk.Stretch());
+            }
             Plugin.Log.LogInfo("nuclear: start");
         }
 
@@ -53,9 +87,11 @@ namespace CursedBongo
 
         private void Finish()
         {
-            _host.StopAllCoroutines();
+            // Only stop what the show started: the runner also hosts the takeover and the desktop layer.
+            if (_stretch != null) { _host.StopCoroutine(_stretch); _stretch = null; }
             foreach (var c in _clones) if (c) c.DOKill();
             _clones.Clear();
+            _desk?.ReturnHomeNow();
             _g.Restore(_r);
             _fx.ForgetTilts();
             Running = false;
@@ -116,8 +152,16 @@ namespace CursedBongo
                     if (entered)
                     {
                         root.DOKill();
-                        root.DOMove(CursedFx.ScreenCenter, 2f).SetEase(Ease.InOutSine);
-                        root.DOScale(home * 9f, 6f).SetEase(Ease.InOutSine);
+                        Vector3 centre = CursedFx.ScreenCenter;
+                        float grow = 9f;
+                        if (_desk != null && _desk.Stretched)
+                        {
+                            var b = _desk.Layout.Bounds;
+                            centre = _desk.Clamp(new Vector3(b.Width / 2f, b.Height / 2f, 0f));
+                            grow = Mathf.Clamp(b.Width / CatWidth, 9f, 40f); // at least as wide as the whole desk
+                        }
+                        root.DOMove(centre, 2f).SetEase(Ease.InOutSine);
+                        root.DOScale(home * grow, 6f).SetEase(Ease.InOutSine);
                         PartyShare.Say(_r, "I AM BECOME BONGO");
                         PartyShare.PatEveryone();
                     }
@@ -130,8 +174,15 @@ namespace CursedBongo
                     _fx.SetBobSpeed(8f);
                     if (Every(ref _nextRocket, 0.07f))
                     {
+                        // Alternate: from a clone, then from a random spot on a random monitor.
                         var from = _clones.Count > 0 ? _clones[Random.Range(0, _clones.Count)] : null;
-                        _fx.Rocket(from ? from.position : (Vector3?)null);
+                        if (Random.value < 0.5f && _desk != null && _desk.Stretched)
+                        {
+                            var screens = Screens();
+                            var r = screens[Random.Range(0, screens.Count)];
+                            _fx.Rocket(new Vector3(Random.Range(r.xMin, r.xMax), Random.Range(r.yMin, r.yMax), 0f));
+                        }
+                        else _fx.Rocket(from ? from.position : (Vector3?)null);
                     }
                     if (Every(ref _nextTap, 0.06f)) { _fx.SelfTap(); foreach (var c in _clones) if (Random.value < 0.3f) _fx.SelfTap(c ? c.GetComponent<Cat>() : null); }
                     if (Every(ref _nextLine, 1.5f)) PartyShare.Say(_r, Lines.Scream.Next());
@@ -181,6 +232,13 @@ namespace CursedBongo
                 case Act.Aftermath:
                     if (entered)
                     {
+                        // Wake up on the wrong monitor, confused.
+                        if (_desk != null)
+                        {
+                            _desk.ReturnHomeNow();
+                            int n = _desk.Layout.Monitors.Count;
+                            if (_desk.HopAvailable) _desk.HopTo((_desk.CurrentMonitor + Random.Range(1, n)) % n);
+                        }
                         root.DOKill();
                         _fx.Tint(Color.white);
                         root.DOLocalMove(_g.HomeLocalPos, 1.5f).SetEase(Ease.InOutSine);
@@ -238,12 +296,24 @@ namespace CursedBongo
             }
         }
 
+        /// <summary>DVD-logo bounce through every covered monitor: passes from screen to screen, bounces off outer edges.</summary>
         private void DvdBounce(Transform t, float dt)
         {
+            var screens = Screens();
             Vector3 p = t.position + _velocity * dt;
-            if (p.x < 60f || p.x > Screen.width - 60f) { _velocity.x = -_velocity.x; _fx.Punch(0.5f); _fx.Rocket(p); }
-            if (p.y < 60f || p.y > Screen.height - 60f) { _velocity.y = -_velocity.y; _fx.Punch(0.5f); _fx.Rocket(p); }
-            t.position = CursedFx.ClampToScreen(p);
+            if (!OnAny(screens, p, 60f))
+            {
+                bool flipX = OnAny(screens, new Vector3(t.position.x - _velocity.x * dt, p.y, 0f), 60f);
+                bool flipY = OnAny(screens, new Vector3(p.x, t.position.y - _velocity.y * dt, 0f), 60f);
+                if (flipX && !flipY) _velocity.x = -_velocity.x;
+                else if (flipY && !flipX) _velocity.y = -_velocity.y;
+                else _velocity = -_velocity;
+                _fx.Punch(0.5f);
+                _fx.Rocket(t.position);
+                p = t.position + _velocity * dt;
+                if (!OnAny(screens, p, 60f)) p = t.position; // wedged in a corner: hold this frame
+            }
+            t.position = p;
         }
     }
 }
