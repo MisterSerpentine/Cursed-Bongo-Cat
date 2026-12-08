@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CursedBongo.Core/CursedBongo.Core.csproj" />
+    <Project Path="src/CursedBongo/CursedBongo.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CursedBongo.Core.Tests/CursedBongo.Core.Tests.csproj" />
+  </Folder>
+</Solution>

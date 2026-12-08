@@ -1,0 +1,59 @@
+using System;
+using CursedBongo.Core;
+
+namespace CursedBongo
+{
+    /// <summary>Everything the cat says. Crude and rude, never sexual.</summary>
+    public static class Lines
+    {
+        private static readonly Random Rng = new Random();
+
+        public static readonly LinePool Generic = new LinePool(new[]
+        {
+            "who farted", "i pooped in the bongos", "ur typing like a potato", "stop touching me",
+            "my bongos are sticky. don't ask", "i licked ur keyboard", "this is a hostage situation",
+            "u smell like cheese", "i hate it here", "feed me or perish", "wtf was that",
+            "skill issue", "hell nah", "touch grass", "ur mom types faster", "i'm gonna puke on ur desk",
+            "damn ur ugly from this angle", "what the shit", "bullshit", "i ate a bug. it was crunchy",
+            "i'm not a cat i'm 3 raccoons", "i have no bones", "let me out", "bongo bongo bongo",
+            "i can see ur browser history", "i sneezed in ur coffee", "stinky", "i'm in ur walls",
+        }, Rng);
+
+        public static readonly LinePool Rage = new LinePool(new[]
+        {
+            "AAAAAAAAAAA", "TYPE SLOWER YOU ANIMAL", "MY PAWS ARE ON FIRE", "STOP STOP STOP",
+            "I'M GONNA EXPLODE", "WHAT IS WRONG WITH YOU", "OW OW OW OW", "CALM DOWN DUMBASS", "AAAAAA WHY",
+        }, Rng);
+
+        public static readonly LinePool Idle = new LinePool(new[]
+        {
+            "...", "where'd u go", "i'm watching u", "i can smell u", "hello?? HELLO??",
+            "i'm coming for u", "don't move", "hehehe", "ur cursor looks tasty",
+        }, Rng);
+
+        public static readonly LinePool Caught = new LinePool(new[] { "!", "oh shit", "i wasn't doing anything", "ACK", "nothing to see here" }, Rng);
+        public static readonly LinePool Fart = new LinePool(new[] { "pfffrrrrrrt", "oops", "it wasn't me", "brrrrap", "excuse me" }, Rng);
+        public static readonly LinePool Scream = new LinePool(new[]
+        {
+            "AAAAAAAAAAAAAAAAA", "I AM BECOME BONGO", "THE BONGOS DEMAND BLOOD", "WITNESS ME",
+            "SHIT SHIT SHIT", "I CAN SEE THE SOUND", "BONGO BONGO BONGO BONGO", "I'M SO BIG",
+        }, Rng);
+
+        public static string Roast(string category)
+        {
+            switch (category)
+            {
+                case "discord": return Pick("discord AGAIN? get a job", "ur friends don't even like u", "stop pinging people", "touch grass discord boy");
+                case "browser": return Pick("close ur 47 tabs", "i saw that search", "googling how to type?", "doomscrolling again huh");
+                case "code": return Pick("ur code is ass", "that's gonna crash", "ever heard of tests?", "stack overflow won't save u");
+                case "steam": return Pick("buying more games u won't play?", "ur backlog is crying", "just play me instead");
+                case "spotify": return Pick("ur music taste sucks", "this song again?", "turn this crap off");
+                case "office": return Pick("work? boring", "ur boss is watching", "spreadsheet goblin");
+                case "obs": return Pick("hi chat", "chat is this real", "say hi to chat dumbass");
+                default: return Generic.Next();
+            }
+        }
+
+        private static string Pick(params string[] options) => options[Rng.Next(options.Length)];
+    }
+}

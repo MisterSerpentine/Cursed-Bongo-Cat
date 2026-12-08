@@ -1,0 +1,15 @@
+CURSED BONGO CAT - install
+
+1. Close Bongo Cat.
+2. In Steam: right-click Bongo Cat > Manage > Browse local files.
+3. Copy EVERYTHING from this zip into that folder (next to BongoCat.exe).
+4. Start Bongo Cat. Good luck.
+
+Controls
+  F9   start the 2-minute nuclear possession (press again to stop it early)
+  F1   the game's own reset, if the cat ever gets stuck weird
+
+Too much? Open BepInEx\config\com.cursedbongo.mod.cfg (appears after the first start)
+and set ChaosLevel to 0 (off, F9 still works), 1 (mild), 2 (spicy) or 3 (unhinged, default).
+
+Uninstall: delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx folder.
