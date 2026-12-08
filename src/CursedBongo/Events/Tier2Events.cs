@@ -20,7 +20,62 @@ namespace CursedBongo
             CatEvent.Of("Conga", 2, Conga, cooldown: 240f, needs: Needs.Stretch),
             CatEvent.Of("Gravity", 2, Gravity, cooldown: 180f, needs: Needs.Stretch),
             CatEvent.Of("CatRain", 2, CatRain, cooldown: 240f, needs: Needs.Stretch),
+            CatEvent.Of("CursorKidnap", 2, CursorKidnap, cooldown: 240f, needs: Needs.RealTricks),
+            CatEvent.Of("WindowBully", 2, WindowBully, cooldown: 240f, needs: Needs.RealTricks),
         };
+
+        /// <summary>Grabs your real mouse cursor and drags it in circles around the cat for 3 seconds.</summary>
+        private static IEnumerator CursorKidnap(EventContext c)
+        {
+            c.Say("mine");
+            c.Fx.Punch(0.3f);
+            yield return new WaitForSeconds(0.4f);
+            bool escaped = false;
+            yield return c.Real.Kidnap(3f, t =>
+            {
+                var (cx, cy) = c.Desk.ToDesktop(c.Root.position);
+                float a = t * 9f;
+                return (cx + (int)(Mathf.Cos(a) * 130f), cy + (int)(Mathf.Sin(a) * 130f));
+            }, () => escaped = true);
+            c.Say(escaped ? "fine, keep it" : "ok u can have it back");
+            yield return new WaitForSeconds(1f);
+        }
+
+        /// <summary>Walks up to the window you're using and shoves it around. It goes back exactly afterwards.</summary>
+        private static IEnumerator WindowBully(EventContext c)
+        {
+            var h = c.Real.ForegroundTarget();
+            if (h == System.IntPtr.Zero) { c.Say("no windows to bully. boring"); yield break; }
+            yield return c.Desk.Stretch();
+            var w = Native.WindowRect(h);
+            var root = c.Root;
+            bool fromLeft = Random.value < 0.5f;
+            int edgeX = fromLeft ? w.Left : w.Right;
+            Vector3 target = c.Desk.Clamp(c.Desk.ToUnity(edgeX + (fromLeft ? -60 : 60), (w.Top + w.Bottom) / 2));
+            root.DOKill();
+            root.DOMove(target, 1f).SetEase(Ease.InOutCubic);
+            c.Say("this window is in my way");
+            yield return new WaitForSeconds(1.1f);
+            int push = fromLeft ? 1 : -1;
+            for (int i = 1; i <= 3; i++)
+            {
+                c.Fx.Punch(0.4f);
+                c.Fx.Shake(12f, 0.25f);
+                for (float t = 0; t < 0.25f; t += Time.deltaTime)
+                {
+                    if (!c.Real.TryShove(h, (int)(push * 65 * (i - 1 + t / 0.25f)), 0)) break;
+                    yield return null;
+                }
+                yield return new WaitForSeconds(0.35f);
+            }
+            c.Say(Random.value < 0.5f ? "get rekt" : "and stay there");
+            for (float t = 0; t < 0.6f; t += Time.deltaTime)
+            {
+                c.Real.TryShove(h, push * 195, (int)(Mathf.Sin(t * 60f) * 12f));
+                yield return null;
+            }
+            yield return new WaitForSeconds(1.2f);
+        }
 
         /// <summary>Pops up on another monitor; when your cursor gets close it ducks away and pops up elsewhere.</summary>
         private static IEnumerator Peekaboo(EventContext c)

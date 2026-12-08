@@ -16,7 +16,63 @@ namespace CursedBongo
             CatEvent.Of("BSOD", 3, Bsod, cooldown: 600f),
             CatEvent.Of("Ransom", 3, Ransom, cooldown: 600f),
             CatEvent.Of("Giant", 3, Giant, cooldown: 600f, needs: Needs.Stretch),
+            CatEvent.Of("NotepadLetter", 3, NotepadLetter, cooldown: 1800f, needs: Needs.RealTricks, minSessions: 2),
+            CatEvent.Of("CursorPossession", 3, CursorPossession, cooldown: 480f, needs: Needs.RealTricks),
+            CatEvent.Of("WindowConga", 3, WindowConga, cooldown: 600f, needs: Needs.RealTricks),
         };
+
+        /// <summary>Writes you a letter in Notepad. Nothing is ever typed into anything.</summary>
+        private static IEnumerator NotepadLetter(EventContext c)
+        {
+            c.Say("i wrote u something");
+            yield return new WaitForSeconds(1.5f);
+            if (!c.Real.OpenLetter(Lines.Letter(c.Memory))) c.Say("nvm");
+            yield return new WaitForSeconds(2f);
+        }
+
+        /// <summary>Takes your cursor and draws a heart with it.</summary>
+        private static IEnumerator CursorPossession(EventContext c)
+        {
+            c.Say("let me drive");
+            yield return new WaitForSeconds(0.5f);
+            var (sx, sy) = Native.Cursor();
+            bool escaped = false;
+            yield return c.Real.Kidnap(5f, t =>
+            {
+                float a = t / 5f * 6.2831853f;
+                float s = Mathf.Sin(a);
+                float hx = 16f * s * s * s;
+                float hy = 13f * Mathf.Cos(a) - 5f * Mathf.Cos(2 * a) - 2f * Mathf.Cos(3 * a) - Mathf.Cos(4 * a);
+                return (sx + (int)(hx * 9f), sy - (int)(hy * 9f) - 45);
+            }, () => escaped = true);
+            c.Say(escaped ? "rude" : "i drew u a heart <3");
+            c.Fx.Hearts(5);
+            yield return new WaitForSeconds(1f);
+        }
+
+        /// <summary>Your windows do a little dance. Then they go back exactly where they were.</summary>
+        private static IEnumerator WindowConga(EventContext c)
+        {
+            var targets = new List<System.IntPtr>();
+            var fg = c.Real.ForegroundTarget();
+            if (fg != System.IntPtr.Zero) targets.Add(fg);
+            targets.AddRange(c.Real.OtherTargets(3 - targets.Count, fg));
+            if (targets.Count == 0) { c.Say("no windows. sad"); yield break; }
+            c.Say("DANCE FOR ME");
+            for (float t = 0; t < 4f; t += Time.deltaTime)
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    float ph = t * 8f + i * 1.7f;
+                    c.Real.TryShove(targets[i], (int)(Mathf.Sin(ph) * 40f), (int)(Mathf.Cos(ph * 1.3f) * 25f));
+                }
+                if (Random.value < 0.08f) c.Fx.SelfTap();
+                yield return null;
+            }
+            c.Real.RestoreAll();
+            c.Say("good job");
+            yield return new WaitForSeconds(1f);
+        }
 
         /// <summary>Grows until it spans every monitor and watches you.</summary>
         private static IEnumerator Giant(EventContext c)

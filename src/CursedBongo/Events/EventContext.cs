@@ -16,6 +16,7 @@ namespace CursedBongo
         public MonoBehaviour Host;
         public SessionState Memory;
         public Fakes Fakes;
+        public RealTricks Real;
 
         /// <summary>Unscaled times of the most recent cat taps (newest last), for Mimic.</summary>
         public readonly List<float> RecentTaps = new List<float>();
@@ -86,6 +87,7 @@ namespace CursedBongo
         /// <summary>Puts everything back: window home, cat home, clones gone. Safe to call any number of times.</summary>
         public void CleanUp()
         {
+            Try(() => Real?.RestoreAll());
             foreach (var undo in OnCleanUp.ToArray()) Try(undo);
             OnCleanUp.Clear();
             Try(() => Fakes?.Clear());

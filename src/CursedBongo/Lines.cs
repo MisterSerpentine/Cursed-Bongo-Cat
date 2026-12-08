@@ -83,6 +83,23 @@ namespace CursedBongo
             "1000 pats. small bills. no cops.",
         }, Rng);
 
+        /// <summary>The Notepad letter, personalised with what the cat remembers.</summary>
+        public static string Letter(SessionState m)
+        {
+            const string NL = "\n";
+            int minutes = (int)m.TotalMinutes;
+            return "dear human," + NL + NL
+                + $"this is session {m.Sessions}. we have spent {minutes} minutes together. i counted every one." + NL + NL
+                + Pick("i have been living in ur computer for a while now. it's warm in here. it smells like crumbs.",
+                       "i know u can't hear me over all that typing. so i'm writing it down.",
+                       "i have taken over ur monitors. next is ur fridge.") + NL + NL
+                + Pick("please stop typing so hard. my paws hurt.", "u never pet me anymore. i'm keeping score.",
+                       "i moved ur windows. u're welcome.", "ur desktop is a mess. i judge u.") + NL + NL
+                + Pick("i'm not angry. just disappointed.", "i'm always watching.", "don't close this. i'll know.") + NL + NL
+                + "love," + NL + "ur cat" + NL + NL + "ps. "
+                + Pick("i peed in the bongos", "i ate a usb cable", "the bongos were like that when i got here", "check behind u");
+        }
+
         public static string Roast(string category)
         {
             switch (category)

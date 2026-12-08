@@ -15,14 +15,12 @@ namespace CursedBongo
     {
         private const float PanicPauseSeconds = 600f;
         private const float MaxEventSeconds = 150f;
-        private static readonly string[] ShellClasses = { "Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd" };
 
         private readonly EventContext _c;
         private readonly Dictionary<string, CatEvent> _byName;
         private readonly Director _director;
         private readonly ControlMeter _meter;
         private readonly string _memoryPath;
-        private readonly uint _ownPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
 
         private Coroutine _running;
         private CatEvent _current;
@@ -71,7 +69,7 @@ namespace CursedBongo
             if (_now >= _nextFullscreenCheck)
             {
                 _nextFullscreenCheck = _now + 1f;
-                bool fs = ForegroundIsFullscreen();
+                bool fs = _c.Real != null && _c.Real.IsForegroundFullscreen();
                 if (fs != _fullscreen) Plugin.Log.LogInfo(fs ? "takeover: fullscreen app, pausing" : "takeover: fullscreen gone, resuming");
                 _fullscreen = fs;
                 if (fs && Running) AbortCurrent();
@@ -198,20 +196,6 @@ namespace CursedBongo
                 SessionMemory.Save(_memoryPath, m);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"takeover: could not save memory: {e.Message}"); }
-        }
-
-        private bool ForegroundIsFullscreen()
-        {
-            try
-            {
-                var fg = Native.Foreground();
-                if (fg == IntPtr.Zero || Native.Pid(fg) == _ownPid) return false;
-                if (ShellClasses.Contains(Native.ClassName(fg))) return false;
-                var w = Native.WindowRect(fg);
-                int i = _c.Desk.Layout.IndexAt((w.Left + w.Right) / 2, (w.Top + w.Bottom) / 2);
-                return i >= 0 && RealTrickRules.IsFullscreen(w, _c.Desk.Layout.Monitors[i]);
-            }
-            catch { return false; }
         }
     }
 }
