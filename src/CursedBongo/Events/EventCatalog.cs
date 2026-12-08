@@ -1,0 +1,14 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace CursedBongo
+{
+    /// <summary>Every event the cat knows.</summary>
+    public static class EventCatalog
+    {
+        public static IReadOnlyList<CatEvent> All { get; } =
+            Tier1Events.All
+                .Concat(Tier2Events.All)
+                .ToList();
+    }
+}

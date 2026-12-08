@@ -1,18 +1,22 @@
 using System;
+using System.IO;
+using BepInEx;
 using CursedBongo.Core;
 using UnityEngine;
 
 namespace CursedBongo
 {
-    /// <summary>Plugin-owned MonoBehaviour: resolves the game, watches the hotkey, drives chaos and the nuclear show.</summary>
+    /// <summary>Plugin-owned MonoBehaviour: resolves the game, watches the hotkeys, drives chaos, the takeover and the nuclear show.</summary>
     public class CursedRunner : MonoBehaviour
     {
         private readonly GameRefs _refs = new GameRefs();
         private readonly CatStateGuard _guard = new CatStateGuard();
         private readonly HotkeyEdge _hotkey = new HotkeyEdge();
+        private readonly HotkeyEdge _panicKey = new HotkeyEdge();
         private PossessionShow _show;
         private ChaosEngine _chaos;
         private DesktopLayer _desk;
+        private Takeover _takeover;
         private float _nextDbgPoll;
         private bool _failed;
         private float _nextWaitLog;
@@ -31,58 +35,79 @@ namespace CursedBongo
                     }
                     return;
                 }
-                if (_show == null)
-                {
-                    _guard.CaptureHome(_refs);
-                    var fx = new CursedFx(_refs, _guard);
-                    _show = new PossessionShow(_refs, _guard, fx, this);
-                    _chaos = new ChaosEngine(_refs, _guard, fx, this);
-                    _desk = new DesktopLayer(this);
-                }
+                if (_show == null) Build();
 
-                // TEMP: dev commands from BepInEx\cursed-debug.txt (no keystrokes needed while testing).
                 if (Time.unscaledTime >= _nextDbgPoll)
                 {
                     _nextDbgPoll = Time.unscaledTime + 0.5f;
-                    var cmd = DebugCommands.Take();
-                    if (cmd == "stretch") { _desk.Refresh(); LogCat("before"); StartCoroutine(_desk.Stretch()); StartCoroutine(DbgLogCat()); }
-                    else if (cmd == "unstretch") { LogCat("before"); _desk.Unstretch(); StartCoroutine(DbgLogCat()); }
-                    else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); StartCoroutine(DbgLogCat()); }
-                    else if (cmd == "home") { _desk.HopHome(); StartCoroutine(DbgLogCat()); }
+                    RunDevCommand(DebugCommands.Take());
+                }
+
+                if (_panicKey.Update(Win32.IsKeyDown(Plugin.PanicKey.Value)))
+                {
+                    if (_show.Running) _show.Abort();
+                    _chaos.Cancel();
+                    _takeover.Panic();
                 }
 
                 if (_hotkey.Update(Win32.IsKeyDown(Plugin.Hotkey.Value)))
                 {
                     if (_show.Running) _show.Abort();
-                    else { _chaos.Cancel(); _show.Start(); }
+                    else { _takeover.AbortCurrent(); _chaos.Cancel(); _show.Start(); }
                 }
 
                 float dt = Time.unscaledDeltaTime;
                 _chaos.Paused = _show.Running;
                 _show.Tick(dt);
                 _chaos.Tick(dt);
+                _takeover.Tick(dt, _chaos.Raging);
             }
             catch (Exception e)
             {
                 // One bad frame shouldn't spam the log every frame: log, restore, and go dormant.
                 Plugin.Log.LogError($"CursedBongo crashed, disabling until restart: {e}");
-                try { _guard.Restore(_refs); } catch { }
+                try { _takeover?.AbortCurrent(); _takeover?.SaveMemory(); } catch { }
+                try { _desk?.ReturnHomeNow(); _guard.Restore(_refs); } catch { }
                 _failed = true;
             }
         }
 
-        private System.Collections.IEnumerator DbgLogCat()
+        private void Build()
         {
-            yield return new WaitForSeconds(1f);
-            LogCat("after");
+            _guard.CaptureHome(_refs);
+            var fx = new CursedFx(_refs, _guard);
+            _show = new PossessionShow(_refs, _guard, fx, this);
+            _chaos = new ChaosEngine(_refs, _guard, fx, this);
+            _desk = new DesktopLayer(this);
+            var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this };
+            _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
+            _takeover.Blocked = () => _show.Running || _chaos.Stalking;
+            _chaos.Busy = () => _takeover.Running;
         }
 
-        private void LogCat(string when) =>
-            Plugin.Log.LogInfo($"dbg: cat {when} at desktop {_desk.ToDesktop(_refs.CatRoot.position)} (window {_desk.Window}, monitor {_desk.CurrentMonitor}, active {DesktopLayer.Active})");
+        /// <summary>Dev commands from BepInEx\cursed-debug.txt, so testing needs no keystrokes.</summary>
+        private void RunDevCommand(string cmd)
+        {
+            if (cmd == null) return;
+            if (cmd == "stretch") { _desk.Refresh(); StartCoroutine(_desk.Stretch()); }
+            else if (cmd == "unstretch") _desk.Unstretch();
+            else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); }
+            else if (cmd == "home") _desk.HopHome();
+            else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
+            else if (cmd == "abort") _takeover.AbortCurrent();
+            else if (cmd.StartsWith("event ")) _takeover.ForceNext(cmd.Substring(6).Trim());
+            StartCoroutine(LogCatSoon());
+        }
+
+        private System.Collections.IEnumerator LogCatSoon()
+        {
+            yield return new WaitForSeconds(1f);
+            Plugin.Log.LogInfo($"dbg: cat at desktop {_desk.ToDesktop(_refs.CatRoot.position)} (window {_desk.Window}, monitor {_desk.CurrentMonitor}, active {DesktopLayer.Active}, control {_takeover.Control:0})");
+        }
 
         private void OnApplicationQuit()
         {
-            try { _show?.Abort(); _chaos?.Cancel(); _desk?.Unstretch(); } catch { }
+            try { _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
         }
     }
 }

@@ -48,6 +48,10 @@ namespace CursedBongo
             _host = host;
             Instance = this;
             Refresh();
+            var chain = new List<string>();
+            for (var t = BongoCat.Cat.Instance ? BongoCat.Cat.Instance.transform : null; t; t = t.parent)
+                chain.Add(t.name + (t.GetComponent<Canvas>() ? $"[canvas {t.GetComponent<Canvas>().renderMode}]" : ""));
+            Plugin.Log.LogInfo("desktop: cat hierarchy " + string.Join(" < ", chain));
             Plugin.Log.LogInfo($"desktop: {Layout.Monitors.Count} monitors, bounds {Layout.Bounds} ({string.Join(" | ", Layout.Monitors)})");
         }
 

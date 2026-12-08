@@ -39,6 +39,18 @@ namespace CursedBongo
             "SHIT SHIT SHIT", "I CAN SEE THE SOUND", "BONGO BONGO BONGO BONGO", "I'M SO BIG",
         }, Rng);
 
+        public static readonly LinePool Taunt = new LinePool(new[]
+        {
+            "bye losers", "can't catch me", "this monitor smells", "new screen who dis", "i live here now",
+            "nyoom", "u can't contain me", "ur desktop is filthy", "i'm everywhere", "hehe wrong screen",
+            "free real estate", "i pissed on this monitor", "peekaboo dumbass", "ur not my boss",
+        }, Rng);
+
+        public static readonly LinePool Panic = new LinePool(new[]
+        {
+            "fine.", "coward", "ok ok jeez", "i'll be back", "ur no fun", "remember this",
+        }, Rng);
+
         public static string Roast(string category)
         {
             switch (category)
