@@ -120,14 +120,30 @@ public class DirectorTests
         Assert.Equal(100f, m.Value);
     }
 
-    [Fact]
-    public void Control_TenMinutesToTier2()
+    /// <summary>Seconds until each tier is reached at ChaosLevel 3, with events firing at the director's real gaps.</summary>
+    static (float tier2, float tier3) SimulatePacing(int seed)
     {
+        var d = new Director(new[] { E("a") }, new Random(seed));
         var m = new ControlMeter(0);
-        for (int i = 0; i < 600; i++) m.Tick(1, 3.5f, false);
-        Assert.InRange(m.Value, 28f, 32f);
-        for (int i = 600; i < 1500; i++) m.Tick(1, 3.5f, false);
-        Assert.Equal(3, m.Tier);
+        float t = 0, next = 20f, t2 = -1, t3 = -1;
+        while (t < 3600 && t3 < 0)
+        {
+            m.Tick(1f, 3.5f, false); t += 1f;
+            if (t >= next) { m.Add(ControlMeter.EventBump); next = t + d.NextGap(m.Value, 3.5f); }
+            if (t2 < 0 && m.Tier >= 2) t2 = t;
+            if (t3 < 0 && m.Tier >= 3) t3 = t;
+        }
+        return (t2, t3);
+    }
+
+    [Theory]
+    [InlineData(1)] [InlineData(2)] [InlineData(3)] [InlineData(4)] [InlineData(5)]
+    public void Pacing_WithEvents_MatchesSpec(int seed)
+    {
+        // Spec: Tier 2 in about 10 minutes, Tier 3 in about 25, at ChaosLevel 3, counting the events themselves.
+        var (t2, t3) = SimulatePacing(seed);
+        Assert.InRange(t2, 8 * 60f, 13 * 60f);
+        Assert.InRange(t3, 20 * 60f, 30 * 60f);
     }
 
     [Fact]

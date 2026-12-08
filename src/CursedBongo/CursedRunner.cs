@@ -36,6 +36,14 @@ namespace CursedBongo
                 }
                 if (_show == null) Build();
 
+#if DEBUG
+                if (Time.unscaledTime >= _nextDbgPoll)
+                {
+                    _nextDbgPoll = Time.unscaledTime + 0.5f;
+                    RunDevCommand(DebugCommands.Take());
+                }
+#endif
+
                 if (_panicKey.Update(Win32.IsKeyDown(Plugin.PanicKey.Value)))
                 {
                     if (_show.Running) _show.Abort();
@@ -79,6 +87,31 @@ namespace CursedBongo
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
         }
+
+#if DEBUG
+        private float _nextDbgPoll;
+
+        /// <summary>Debug builds only: commands from BepInEx\cursed-debug.txt, so testing needs no keystrokes.</summary>
+        private void RunDevCommand(string cmd)
+        {
+            if (cmd == null) return;
+            if (cmd == "stretch") { _desk.Refresh(); StartCoroutine(_desk.Stretch()); }
+            else if (cmd == "unstretch") _desk.Unstretch();
+            else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); }
+            else if (cmd == "home") _desk.HopHome();
+            else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
+            else if (cmd == "abort") _takeover.AbortCurrent();
+            else if (cmd == "nuclear") ToggleNuclear();
+            else if (cmd.StartsWith("event ")) _takeover.ForceNext(cmd.Substring(6).Trim());
+            StartCoroutine(LogCatSoon());
+        }
+
+        private System.Collections.IEnumerator LogCatSoon()
+        {
+            yield return new WaitForSeconds(1f);
+            Plugin.Log.LogInfo($"dbg: cat at desktop {_desk.ToDesktop(_refs.CatRoot.position)} (window {_desk.Window}, monitor {_desk.CurrentMonitor}, active {DesktopLayer.Active}, control {_takeover.Control:0})");
+        }
+#endif
 
         private void OnApplicationQuit()
         {

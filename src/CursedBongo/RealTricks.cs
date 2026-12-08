@@ -10,9 +10,10 @@ namespace CursedBongo
 {
     /// <summary>
     /// Everything that touches the real desktop, in one auditable place. All of it is harmless and undone:
-    /// the cursor is only moved (never clicked), windows are only nudged at most 200 px and put back exactly,
-    /// and the only file written is a letter in %TEMP%\CursedBongo. Nothing runs while a fullscreen app is up,
-    /// while a mouse button is held, or when RealWorldTricks is off.
+    /// the cursor is only moved (never clicked), windows are only nudged at most 200 px and put back exactly
+    /// (unless the user maximised/minimised them meanwhile), and the only file written here is a letter in
+    /// %TEMP%\CursedBongo. Nothing runs while a fullscreen app is up, while a mouse button is held, or when
+    /// RealWorldTricks is off.
     /// </summary>
     public sealed class RealTricks
     {
@@ -107,7 +108,7 @@ namespace CursedBongo
         /// </summary>
         public bool TryShove(IntPtr h, int dx, int dy)
         {
-            if (!Enabled) return false;
+            if (!Enabled || Native.AnyMouseButtonDown()) return false; // never fight the user dragging a window
             if (!_moved.ContainsKey(h))
             {
                 if (!Shoveable(h)) return false;
@@ -124,7 +125,8 @@ namespace CursedBongo
         {
             foreach (var kv in _moved)
             {
-                try { Native.Move(kv.Key, kv.Value.Left, kv.Value.Top); } catch { }
+                // Leave windows alone that the user maximised or minimised in the meantime (moving those breaks them).
+                try { if (!Native.IsZoomed(kv.Key) && !Native.IsIconic(kv.Key)) Native.Move(kv.Key, kv.Value.Left, kv.Value.Top); } catch { }
             }
             if (_moved.Count > 0) Plugin.Log.LogInfo($"real: restored {_moved.Count} window(s)");
             _moved.Clear();

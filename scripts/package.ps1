@@ -10,7 +10,7 @@ param(
     [string]$Version = "1.0.0",
     [string]$UnityEditor = "C:\Program Files\Unity\Hub\Editor\6000.3.8f1",
     [string]$BepInExVersion = "5.4.23.6",
-    [string]$GameDir = "D:\SteamLibrary\steamapps\common\BongoCat"
+    [string]$GameDir = ""   # empty: the build finds Bongo Cat in your Steam libraries
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -43,7 +43,8 @@ $libs = "Mono.Security", "mscorlib", "System.Configuration", "System.Core", "Sys
 foreach ($l in $libs) { Copy-Item "$src\$l.dll" $corlib }
 
 # 4. The plugin
-dotnet build (Join-Path $root "src\CursedBongo") -c Release -p:GameDir="$GameDir" | Out-Null
+$gameArg = if ($GameDir) { @("-p:GameDir=$GameDir") } else { @() }
+dotnet build (Join-Path $root "src\CursedBongo") -c Release @gameArg | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 $out = Join-Path $root "src\CursedBongo\bin\Release\net472"
 $plugins = New-Item -ItemType Directory -Force (Join-Path $work "BepInEx\plugins\CursedBongo")

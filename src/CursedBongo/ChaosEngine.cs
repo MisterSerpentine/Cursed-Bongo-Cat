@@ -30,7 +30,27 @@ namespace CursedBongo
         public Func<bool> Busy = () => false;
 
         public bool Raging => _rage.TapsPerSecond > 5f;
-        public bool Stalking => _stalking;
+        /// <summary>Stalking, or still sliding home afterwards: the takeover waits for both.</summary>
+        public bool Stalking => _stalking || _returning;
+
+        private bool _returning, _holdingRender;
+        private float _returnUntil;
+
+        // The game's renderer counts requests; hold at most one and release it exactly once, whatever kills the tween.
+        private void HoldRender()
+        {
+            if (_holdingRender) return;
+            _holdingRender = true;
+            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+        }
+
+        private void ReleaseRender()
+        {
+            _returning = false;
+            if (!_holdingRender) return;
+            _holdingRender = false;
+            BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering();
+        }
 
         public ChaosEngine(GameRefs r, CatStateGuard g, CursedFx fx, MonoBehaviour host)
         {
@@ -78,6 +98,7 @@ namespace CursedBongo
 
         public void Tick(float dt)
         {
+            if (_returning && _now >= _returnUntil) ReleaseRender();
             if (Paused || Level == 0) return;
             _now += dt;
             _rage.Tick(dt);
@@ -108,6 +129,8 @@ namespace CursedBongo
         public void Cancel()
         {
             _stalking = false;
+            _fx.Root.DOKill();
+            ReleaseRender();
             _g.Restore(_r);
             _fx.ForgetTilts();
         }
@@ -120,7 +143,7 @@ namespace CursedBongo
             _stalking = true;
             _stalkUntil = _now + 15f;
             PartyShare.Say(_r, Lines.Idle.Next());
-            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+            HoldRender();
         }
 
         private void Stalk(float dt)
@@ -152,12 +175,10 @@ namespace CursedBongo
             if (caught) PartyShare.Say(_r, Lines.Caught.Next());
             var root = _fx.Root;
             root.DOKill();
-            root.DOLocalMove(_g.HomeLocalPos, 0.25f).SetEase(Ease.OutBack).OnComplete(() =>
-            {
-                _g.Restore(_r);
-                _fx.ForgetTilts();
-                BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering();
-            });
+            _returning = true;
+            root.DOLocalMove(_g.HomeLocalPos, 0.25f).SetEase(Ease.OutBack)
+                .OnComplete(() => { _g.Restore(_r); _fx.ForgetTilts(); });
+            _returnUntil = _now + 0.35f; // Tick releases the render hold then, even if something kills the tween
         }
     }
 }

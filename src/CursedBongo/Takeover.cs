@@ -123,14 +123,17 @@ namespace CursedBongo
             if (spec == null || !_byName.TryGetValue(spec.Name, out var ev)) return;
 
             _director.Record(spec, _now);
-            _meter.Add(2f);
+            _meter.Add(ControlMeter.EventBump);
             _c.Memory.Seen.Add(spec.Name);
             Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
             _current = ev;
             _eventStarted = _now;
             _c.HoldRendering();
             CaptureSpeech();
-            _running = _c.Host.StartCoroutine(Wrap(ev));
+            var co = _c.Host.StartCoroutine(Wrap(ev));
+            // An event can finish inside StartCoroutine (e.g. "no windows to bully" never yields). Finish() has then
+            // already cleared _current; don't mark a finished event as running.
+            if (_current == ev) _running = co;
         }
 
         // The speech bubble belongs to the cat's frame, not the cat: while an event moves the cat around,
@@ -155,28 +158,36 @@ namespace CursedBongo
             _speech.position = _speechStartWorld + (_c.Root.position - _rootStartWorld);
         }
 
+        /// <summary>
+        /// Runs the event, and every IEnumerator it yields, on ONE Unity coroutine. Unity would otherwise run yielded
+        /// IEnumerators (Kidnap, Stretch, FadeOut, ...) as separate child coroutines that StopCoroutine doesn't stop,
+        /// so an aborted event could keep moving the cursor or re-pinning the window.
+        /// </summary>
         private IEnumerator Wrap(CatEvent ev)
         {
-            IEnumerator it;
-            try { it = ev.Run(_c); }
-            catch (Exception e) { Plugin.Log.LogError($"takeover: {ev.Spec.Name} failed to start: {e}"); Finish(); yield break; }
+            var stack = new Stack<IEnumerator>();
+            try { stack.Push(ev.Run(_c)); }
+            catch (Exception e) { Plugin.Log.LogError($"takeover: {ev.Spec.Name} failed to start: {e}"); Finish(ev); yield break; }
 
-            while (true)
+            while (stack.Count > 0)
             {
                 object cur;
                 try
                 {
-                    if (!it.MoveNext()) break;
-                    cur = it.Current;
+                    var top = stack.Peek();
+                    if (!top.MoveNext()) { stack.Pop(); continue; }
+                    cur = top.Current;
                 }
                 catch (Exception e) { Plugin.Log.LogError($"takeover: {ev.Spec.Name} crashed: {e}"); break; }
+                if (cur is IEnumerator nested) { stack.Push(nested); continue; }
                 yield return cur;
             }
-            Finish();
+            Finish(ev);
         }
 
-        private void Finish()
+        private void Finish(CatEvent ev)
         {
+            if (_current != ev) return; // already aborted and cleaned up
             _c.CleanUp();
             _running = null;
             _current = null;

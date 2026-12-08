@@ -8,7 +8,8 @@ namespace CursedBongo
 {
     /// <summary>
     /// Snapshots part of the desktop into a texture for the screen effects. The pixels stay in memory, are never
-    /// saved or sent anywhere, and the texture is destroyed when the effect's fakes are cleared.
+    /// saved or sent anywhere, the copy buffer is wiped right away, and the texture is destroyed when the
+    /// effect's fakes are cleared.
     /// </summary>
     public static class ScreenGrab
     {
@@ -54,6 +55,7 @@ namespace CursedBongo
                 for (int i = 3; i < n; i += 4) _buffer[i] = 255; // GDI leaves alpha undefined
                 var tex = new Texture2D(w, h, TextureFormat.BGRA32, false);
                 tex.LoadRawTextureData(_buffer);
+                Array.Clear(_buffer, 0, n); // don't keep desktop pixels around in the reused buffer
                 tex.Apply(false, true); // upload and drop the CPU copy
                 return tex;
             }

@@ -316,6 +316,7 @@ namespace CursedBongo
                 yield return new WaitForSeconds(0.2f);
                 if (!c.Desk.HopTo(c.OtherMonitor())) break;
                 yield return null;
+                c.KeepCatOnScreen();
                 root.DOScale(home, 0.25f).SetEase(Ease.OutBack);
                 c.Say(Lines.Taunt.Next());
                 yield return new WaitForSeconds(1.5f);

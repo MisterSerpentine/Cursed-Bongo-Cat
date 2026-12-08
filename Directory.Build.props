@@ -1,0 +1,7 @@
+<Project>
+  <!-- Don't bake the builder's folder (and Windows user name) into the DLLs: map the repo root to /_/. -->
+  <PropertyGroup>
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

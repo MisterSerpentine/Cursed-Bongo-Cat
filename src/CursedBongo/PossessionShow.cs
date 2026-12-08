@@ -237,7 +237,8 @@ namespace CursedBongo
                         {
                             _desk.ReturnHomeNow();
                             int n = _desk.Layout.Monitors.Count;
-                            if (_desk.HopAvailable) _desk.HopTo((_desk.CurrentMonitor + Random.Range(1, n)) % n);
+                            if (_desk.HopAvailable && _desk.HopTo((_desk.CurrentMonitor + Random.Range(1, n)) % n))
+                                _desk.KeepOnCurrentMonitor(root, CatWidth * 0.5f);
                         }
                         root.DOKill();
                         _fx.Tint(Color.white);

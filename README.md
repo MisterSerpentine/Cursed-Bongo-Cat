@@ -46,8 +46,9 @@ climax are sent to the party, so friends without the mod see some of it. Never i
 
 It's chaos, not malware. Real windows are only nudged (at most 200 px) and always put back exactly. It
 never closes, minimises or types into anything, never clicks, and never changes files, settings, the
-registry or your wallpaper. The only file it writes is the Notepad letter in `%TEMP%\CursedBongo`.
-Desktop snapshots for the melt effects stay in memory and are thrown away right after. It pauses while a
+registry or your wallpaper. It writes only two small text files: the Notepad letter in
+`%TEMP%\CursedBongo` and the cat's memory in `BepInEx\config\CursedBongo.state.txt`. Desktop snapshots
+for the melt effects are never saved: they stay in memory and are wiped right after the effect. It pauses while a
 fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a
 mouse button stops one.
 
@@ -105,9 +106,12 @@ plugin into the game folder.
 
 ```powershell
 dotnet test tests/CursedBongo.Core.Tests               # monitor maths, director, memory, safety rules
-dotnet build src/CursedBongo -c Release -p:GameDir="D:\SteamLibrary\steamapps\common\BongoCat"
+dotnet build src/CursedBongo -c Release                 # finds Bongo Cat in your Steam libraries
 pwsh -File scripts/package.ps1 -Version 2.0.0          # -> dist\CursedBongo-2.0.0.zip
 ```
+
+The build finds Bongo Cat in any of your Steam libraries. If it can't (or you have a copy elsewhere), add
+`-p:GameDir="X:\path\to\BongoCat"` (or `-GameDir` for `package.ps1`).
 
 It compiles against the game's own stripped Unity DLLs, so anything Unity stripped (e.g. `Mathf.PI`,
 `DOMoveX`, `RectTransform.offsetMin`'s setter) is a compile error, not a crash.

@@ -113,7 +113,10 @@ namespace CursedBongo.Core
 
         public int Tier => _value >= 65f ? 3 : _value >= 30f ? 2 : 1;
 
-        public static float RatePerSecond(float intensity) => intensity / 70f;
+        /// <summary>Control added each time the cat runs an event.</summary>
+        public const float EventBump = 0.25f;
+
+        public static float RatePerSecond(float intensity) => intensity / 120f;
 
         public void Add(float v) => _value = Clamp(_value + v);
 

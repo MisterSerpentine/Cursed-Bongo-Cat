@@ -42,6 +42,12 @@ namespace CursedBongo
             }
         }
 
+        /// <summary>
+        /// After a hop the cat keeps its window coordinates, which can be outside a smaller monitor: pull it back
+        /// inside the monitor the window is on now (CleanUp restores the real spot afterwards).
+        /// </summary>
+        public void KeepCatOnScreen() => Desk.KeepOnCurrentMonitor(Root, CatWidth * 0.5f);
+
         /// <summary>The monitor (index) whose Unity rect contains p, else the nearest one.</summary>
         public int MonitorAt(Vector3 p)
         {

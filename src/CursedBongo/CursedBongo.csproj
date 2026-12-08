@@ -8,27 +8,10 @@
     <AssemblyName>CursedBongo</AssemblyName>
     <RootNamespace>CursedBongo</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <GameDir Condition="'$(GameDir)' == ''">D:\SteamLibrary\steamapps\common\BongoCat</GameDir>
-    <Managed>$(GameDir)\BongoCat_Data\Managed</Managed>
-    <BepCore>$(GameDir)\BepInEx\core</BepCore>
+    <!-- GameDir: pass -p:GameDir="...\BongoCat" (or set a GameDir environment variable) to override.
+         Otherwise FindGameDir looks for Bongo Cat in every Steam library on this PC. -->
   </PropertyGroup>
 
-  <ItemGroup>
-    <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(Managed)\Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.UIModule"><HintPath>$(Managed)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(Managed)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Unity.TextMeshPro"><HintPath>$(Managed)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="DOTween"><HintPath>$(Managed)\DOTween.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="Heathen.Steamworks"><HintPath>$(Managed)\Heathen.Steamworks.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(Managed)\com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="BepInEx"><HintPath>$(BepCore)\BepInEx.dll</HintPath><Private>false</Private></Reference>
-    <Reference Include="0Harmony"><HintPath>$(BepCore)\0Harmony.dll</HintPath><Private>false</Private></Reference>
-  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
@@ -37,6 +20,55 @@
   <ItemGroup>
     <ProjectReference Include="..\CursedBongo.Core\CursedBongo.Core.csproj" />
   </ItemGroup>
+
+  <!-- Finds the game folder (references come from the game's own stripped DLLs, which can't be shipped). -->
+  <Target Name="FindGameDir" BeforeTargets="ResolveAssemblyReferences;CopyToPlugins">
+    <PropertyGroup Condition="'$(GameDir)' == ''">
+      <_SteamDir>$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\Software\Valve\Steam', 'SteamPath', null, RegistryView.Default))</_SteamDir>
+      <_SteamDir Condition="'$(_SteamDir)' == ''">$(MSBuildProgramFiles32)\Steam</_SteamDir>
+      <_Vdf>$(_SteamDir)\steamapps\libraryfolders.vdf</_Vdf>
+      <_Libs Condition="Exists('$(_Vdf)')">$([System.IO.File]::ReadAllText('$(_Vdf)'))</_Libs>
+      <!-- keep only the "path" values: 'C:\Steam;D:\SteamLibrary;' -->
+      <_Libs>$([System.Text.RegularExpressions.Regex]::Replace('$(_Libs)', '(?s).*?"path"\s+"([^"]+)"', '$1;'))</_Libs>
+      <_Libs>$([System.Text.RegularExpressions.Regex]::Replace('$(_Libs)', '(?s);[^;]*$', ';'))</_Libs>
+      <_Libs>$(_Libs.Replace('\\', '\'));$(_SteamDir)</_Libs>
+    </PropertyGroup>
+    <ItemGroup Condition="'$(GameDir)' == ''">
+      <_GameCandidate Include="$([MSBuild]::Unescape('$(_Libs)'))" />
+      <_GameCandidate Update="@(_GameCandidate)" Game="%(Identity)\steamapps\common\BongoCat" />
+      <_GameFound Include="@(_GameCandidate->'%(Game)')" Condition="Exists('%(Game)\BongoCat_Data\Managed\Assembly-CSharp.dll')" />
+    </ItemGroup>
+    <PropertyGroup Condition="'$(GameDir)' == ''">
+      <GameDir>%(_GameFound.Identity)</GameDir>
+    </PropertyGroup>
+    <Error Condition="'$(GameDir)' == ''"
+           Text="Bongo Cat not found in your Steam libraries. Build with -p:GameDir=&quot;X:\path\to\BongoCat&quot;." />
+    <Error Condition="!Exists('$(GameDir)\BongoCat_Data\Managed\Assembly-CSharp.dll')"
+           Text="No Bongo Cat in '$(GameDir)' (expected BongoCat_Data\Managed there)." />
+    <Error Condition="!Exists('$(GameDir)\BepInEx\core\BepInEx.dll')"
+           Text="BepInEx is not installed in $(GameDir). Unzip a CursedBongo release (or BepInEx 5 x64) there first." />
+    <PropertyGroup>
+      <Managed>$(GameDir)\BongoCat_Data\Managed</Managed>
+      <BepCore>$(GameDir)\BepInEx\core</BepCore>
+    </PropertyGroup>
+    <Message Importance="high" Text="Bongo Cat: $(GameDir)" />
+    <ItemGroup>
+      <Reference Include="Assembly-CSharp"><HintPath>$(Managed)\Assembly-CSharp.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Assembly-CSharp-firstpass"><HintPath>$(Managed)\Assembly-CSharp-firstpass.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine"><HintPath>$(Managed)\UnityEngine.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.CoreModule"><HintPath>$(Managed)\UnityEngine.CoreModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.UI"><HintPath>$(Managed)\UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.UIModule"><HintPath>$(Managed)\UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(Managed)\UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(Managed)\UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Unity.TextMeshPro"><HintPath>$(Managed)\Unity.TextMeshPro.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="DOTween"><HintPath>$(Managed)\DOTween.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="Heathen.Steamworks"><HintPath>$(Managed)\Heathen.Steamworks.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="com.rlabrecque.steamworks.net"><HintPath>$(Managed)\com.rlabrecque.steamworks.net.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="BepInEx"><HintPath>$(BepCore)\BepInEx.dll</HintPath><Private>false</Private></Reference>
+      <Reference Include="0Harmony"><HintPath>$(BepCore)\0Harmony.dll</HintPath><Private>false</Private></Reference>
+    </ItemGroup>
+  </Target>
 
   <Target Name="CopyToPlugins" AfterTargets="Build">
     <MakeDir Directories="$(GameDir)\BepInEx\plugins\CursedBongo" />

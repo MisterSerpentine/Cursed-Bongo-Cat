@@ -79,6 +79,21 @@ namespace CursedBongo
         public IEnumerator Stretch()
         {
             if (Stretched || !StretchAvailable || _hwnd == IntPtr.Zero) yield break;
+            int gen = ++_generation;
+            // If a shrink was just done (F9 cutting a stretched event short), let Unity catch up with it first:
+            // stretching while that resize is still pending leaves the backbuffer at the old, small size.
+            var cur = Native.WindowRect(_hwnd);
+            for (int i = 0; i < 60 && (Math.Abs(Screen.width - cur.Width) > 2 || Math.Abs(Screen.height - cur.Height) > 2); i++) yield return null;
+            if (Stretched || gen != _generation) yield break;
+            if (_pendingPin != null)
+            {
+                // Our ++_generation cancelled that shrink's re-pin; do it here, after the canvas re-layout.
+                yield return null;
+                if (Stretched || gen != _generation) yield break;
+                var (ps, px, py) = _pendingPin.Value;
+                Pin(ps, px, py);
+                _pendingPin = null;
+            }
             var before = Native.WindowRect(_hwnd);
             var snap = Snapshot();
             if (Layout.Monitors.Count > 1)
@@ -96,10 +111,21 @@ namespace CursedBongo
             // everything back where it was on the desktop.
             yield return PinAfterResize(snap, _shift.dx, _shift.dy, _window);
 
-            if (!Stretched) yield break; // unstretched while we waited
-            bool rectOk = Layout.Monitors.Count == 1 || _window.Equals(Layout.Bounds);
-            bool sizeOk = Math.Abs(Screen.width - _window.Width) <= 2 && Math.Abs(Screen.height - _window.Height) <= 2;
-            if (rectOk && sizeOk)
+            if (!Stretched || gen != _generation) yield break; // unstretched while we waited
+            if (!(RectOk() && SizeOk()) && Layout.Monitors.Count > 1)
+            {
+                // A shrink right before this stretch (F9 cutting an event short) can leave Unity's backbuffer a
+                // resize behind. Place the window once more and re-pin (pinning is idempotent) before giving up.
+                Plugin.Log.LogInfo($"desktop: stretch not settled (backbuffer {Screen.width}x{Screen.height}), retrying");
+                var b = Layout.Bounds;
+                Native.Place(_hwnd, new IntRect(b.Left, b.Top, b.Right - 1, b.Bottom)); // same size = no resize message
+                Native.Place(_hwnd, b);
+                Native.SetRegion(_hwnd, Layout.Monitors, b);
+                _window = Native.WindowRect(_hwnd);
+                yield return PinAfterResize(snap, _shift.dx, _shift.dy, _window);
+                if (!Stretched || gen != _generation) yield break;
+            }
+            if (RectOk() && SizeOk())
             {
                 if (!_loggedOk) { Plugin.Log.LogInfo($"desktop: stretch ok ({Screen.width}x{Screen.height})"); _loggedOk = true; }
                 yield break;
@@ -109,18 +135,23 @@ namespace CursedBongo
             _healthFailed = true;
         }
 
+        private bool RectOk() => Layout.Monitors.Count == 1 || _window.Equals(Layout.Bounds);
+        private bool SizeOk() => Math.Abs(Screen.width - _window.Width) <= 2 && Math.Abs(Screen.height - _window.Height) <= 2;
+
         private bool _loggedOk;
         private bool _holdingRender;
 
         public void Unstretch()
         {
             if (!Stretched) return;
+            _generation++;
             var snap = Snapshot();
             Stretched = false;
             if (_holdingRender) { _holdingRender = false; BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering(); }
             MoveTo(Home);
             // Set right away (correct for the game's quit-time position save), and again after the re-layout.
             Pin(snap, -_shift.dx, -_shift.dy);
+            _pendingPin = (snap, -_shift.dx, -_shift.dy);
             if (_host && _host.isActiveAndEnabled) _host.StartCoroutine(PinAfterResize(snap, -_shift.dx, -_shift.dy, _window));
         }
 
@@ -190,6 +221,16 @@ namespace CursedBongo
 
         public Vector3 MonitorCenterUnity(int i) => MonitorRectUnity(i).center;
 
+        /// <summary>Moves t (if needed) so it sits at least margin px inside the monitor the window is on.</summary>
+        public void KeepOnCurrentMonitor(Transform t, float margin)
+        {
+            if (!t) return;
+            var r = MonitorRectUnity(Mathf.Clamp(CurrentMonitor, 0, Layout.Monitors.Count - 1));
+            float mx = Mathf.Min(margin, r.width / 2f), my = Mathf.Min(margin, r.height / 2f);
+            var p = t.position;
+            t.position = new Vector3(Mathf.Clamp(p.x, r.xMin + mx, r.xMax - mx), Mathf.Clamp(p.y, r.yMin + my, r.yMax - my), p.z);
+        }
+
         private readonly System.Random _rng = new System.Random();
 
         /// <summary>World positions of every direct child of every screen-space root canvas.</summary>
@@ -208,11 +249,25 @@ namespace CursedBongo
             foreach (var (t, pos) in snap) if (t) t.position = pos + delta;
         }
 
-        private static IEnumerator PinAfterResize(List<(Transform t, Vector3 pos)> snap, int dx, int dy, IntRect window)
+        /// <summary>
+        /// Re-pins after the canvas re-layout, unless the window changed again in the meantime (a newer Stretch or
+        /// Unstretch bumps the generation): a stale pin would displace everything by the old shift.
+        /// </summary>
+        private IEnumerator PinAfterResize(List<(Transform t, Vector3 pos)> snap, int dx, int dy, IntRect window)
         {
-            for (int i = 0; i < 10 && (Math.Abs(Screen.width - window.Width) > 2 || Math.Abs(Screen.height - window.Height) > 2); i++) yield return null;
+            int gen = _generation;
+            // At least 2 frames first: right after a quick shrink+stretch Screen.width can still show the *old*
+            // stretched size and look "done" before Unity has even processed the shrink. Then up to ~1 s.
+            yield return null;
+            yield return null;
+            for (int i = 0; i < 60 && (Math.Abs(Screen.width - window.Width) > 2 || Math.Abs(Screen.height - window.Height) > 2); i++) yield return null;
             yield return null; // one more frame for the canvas re-layout
+            if (gen != _generation) yield break;
             Pin(snap, dx, dy);
+            _pendingPin = null;
         }
+
+        private int _generation;
+        private (List<(Transform t, Vector3 pos)> snap, int dx, int dy)? _pendingPin;
     }
 }
