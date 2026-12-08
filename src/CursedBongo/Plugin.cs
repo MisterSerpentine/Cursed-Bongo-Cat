@@ -1,6 +1,7 @@
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using HarmonyLib;
 using UnityEngine;
 
 namespace CursedBongo
@@ -12,6 +13,11 @@ namespace CursedBongo
         public static ConfigEntry<KeyCode> Hotkey;
         public static ConfigEntry<int> ChaosLevel;
         public static ConfigEntry<bool> ShareWithParty;
+        public static ConfigEntry<bool> Takeover;
+        public static ConfigEntry<MultiMonitorMode> MultiMonitor;
+        public static ConfigEntry<bool> RealWorldTricks;
+        public static ConfigEntry<KeyCode> PanicKey;
+        public static ConfigEntry<string> DebugEvent;
 
         private void Awake()
         {
@@ -20,6 +26,23 @@ namespace CursedBongo
             ChaosLevel = Config.Bind("General", "ChaosLevel", 3,
                 new ConfigDescription("Always-on chaos. 0 = off (F9 still works), 1 = mild, 2 = spicy, 3 = unhinged.", new AcceptableValueRange<int>(0, 3)));
             ShareWithParty = Config.Bind("General", "ShareWithParty", true, "Send speech bubbles and pats to your party. Only in Private or FriendsOnly lobbies.");
+
+            Takeover = Config.Bind("Takeover", "Takeover", true, "The cat acts on its own: escapes, hops, fakes, real tricks. Off = v1 behaviour.");
+            MultiMonitor = Config.Bind("Takeover", "MultiMonitor", MultiMonitorMode.Auto,
+                "Auto = stretch over all monitors (falls back to hopping), HopOnly = only hop between monitors, Off = stay on one monitor.");
+            RealWorldTricks = Config.Bind("Takeover", "RealWorldTricks", true, "Let the cat move your mouse, shove windows around (put back after) and open Notepad.");
+            PanicKey = Config.Bind("Takeover", "PanicKey", KeyCode.F10, "Stops the current event and pauses the cat for 10 minutes. F1-F12 or A-Z.");
+            DebugEvent = Config.Bind("Takeover", "DebugEvent", "", "Testing: force this event name every ~5 s. Leave empty.");
+
+            try
+            {
+                var h = new Harmony("com.cursedbongo.mod");
+                h.PatchAll(typeof(OutOfBoundsPatch));
+                h.PatchAll(typeof(RecordPositionPatch));
+                h.PatchAll(typeof(QuitPatch));
+                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit");
+            }
+            catch (System.Exception e) { Log.LogError($"harmony: patch failed, the cat may get pulled back on-screen: {e}"); }
 
             var go = new GameObject("CursedBongoRunner");
             DontDestroyOnLoad(go);

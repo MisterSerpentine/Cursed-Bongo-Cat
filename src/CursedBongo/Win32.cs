@@ -70,7 +70,7 @@ namespace CursedBongo
             return new Vector2(p.X, Screen.height - p.Y);
         }
 
-        private static IntPtr MainWindow()
+        public static IntPtr MainWindow()
         {
             if (_hwnd != IntPtr.Zero) return _hwnd;
             uint me = GetCurrentProcessId();

@@ -1,0 +1,211 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using BongoCat.OSSpecific;
+using CursedBongo.Core;
+using UnityEngine;
+
+namespace CursedBongo
+{
+    public enum MultiMonitorMode { Auto, HopOnly, Off }
+
+    /// <summary>
+    /// Lets the cat leave its monitor: stretches Bongo Cat's own window over every monitor (cut to their exact
+    /// shape), or hops it to another monitor. Never writes the game's MAIN_MONITOR preference.
+    /// </summary>
+    public sealed class DesktopLayer
+    {
+        private const string MainMonitorKey = "MAIN_MONITOR";
+
+        private IntPtr _hwnd;
+        private IntRect _window;
+        private (int dx, int dy) _shift;
+        private bool _healthFailed;
+
+        public MonitorLayout Layout { get; private set; }
+        public bool Stretched { get; private set; }
+        public int CurrentMonitor { get; private set; }
+
+        public bool StretchAvailable => !_healthFailed && Plugin.MultiMonitor.Value == MultiMonitorMode.Auto;
+        public bool HopAvailable => Plugin.MultiMonitor.Value != MultiMonitorMode.Off && Layout.Monitors.Count >= 2;
+
+        /// <summary>True while the window is stretched or away from its home monitor (the out-of-bounds patch reads this).</summary>
+        public static bool Active { get; private set; }
+
+        public static DesktopLayer Instance { get; private set; }
+
+        /// <summary>Unstretch and hop home immediately (used on quit, panic and crashes).</summary>
+        public void ReturnHomeNow()
+        {
+            try { Unstretch(); HopHome(); } catch (Exception e) { Plugin.Log.LogError($"desktop: return home failed: {e}"); }
+        }
+
+        private readonly MonoBehaviour _host;
+
+        public DesktopLayer(MonoBehaviour host)
+        {
+            _host = host;
+            Instance = this;
+            Refresh();
+            Plugin.Log.LogInfo($"desktop: {Layout.Monitors.Count} monitors, bounds {Layout.Bounds} ({string.Join(" | ", Layout.Monitors)})");
+        }
+
+        private int Home => Mathf.Clamp(PlayerPrefs.GetInt(MainMonitorKey, 0), 0, Layout.Monitors.Count - 1);
+
+        /// <summary>Re-reads monitors and the window (monitors can be plugged in, F8 can move the window).</summary>
+        public void Refresh()
+        {
+            var mons = Native.Monitors();
+            if (mons.Count == 0) mons.Add(new IntRect(0, 0, Screen.width, Screen.height));
+            Layout = new MonitorLayout(mons);
+            _hwnd = Win32.MainWindow();
+            if (!Stretched)
+            {
+                _window = Native.WindowRect(_hwnd);
+                int cx = (_window.Left + _window.Right) / 2, cy = (_window.Top + _window.Bottom) / 2;
+                int i = Layout.IndexAt(cx, cy);
+                CurrentMonitor = i >= 0 ? i : Home;
+            }
+            UpdateActive();
+        }
+
+        // ---------------- stretch ----------------
+
+        public IEnumerator Stretch()
+        {
+            if (Stretched || !StretchAvailable || _hwnd == IntPtr.Zero) yield break;
+            var before = Native.WindowRect(_hwnd);
+            var snap = Snapshot();
+            if (Layout.Monitors.Count > 1)
+            {
+                Native.Place(_hwnd, Layout.Bounds);
+                Native.SetRegion(_hwnd, Layout.Monitors, Layout.Bounds);
+            }
+            _window = Native.WindowRect(_hwnd);
+            _shift = MonitorLayout.StretchShift(before, _window);
+            Stretched = true;
+            UpdateActive();
+            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+
+            // Canvases re-layout their anchored children when the window resizes; wait for that, then put
+            // everything back where it was on the desktop.
+            yield return PinAfterResize(snap, _shift.dx, _shift.dy, _window);
+
+            if (!Stretched) yield break; // unstretched while we waited
+            bool rectOk = Layout.Monitors.Count == 1 || _window.Equals(Layout.Bounds);
+            bool sizeOk = Math.Abs(Screen.width - _window.Width) <= 2 && Math.Abs(Screen.height - _window.Height) <= 2;
+            if (rectOk && sizeOk)
+            {
+                if (!_loggedOk) { Plugin.Log.LogInfo($"desktop: stretch ok ({Screen.width}x{Screen.height})"); _loggedOk = true; }
+                yield break;
+            }
+            Plugin.Log.LogWarning($"desktop: stretch FAILED (window {_window}, wanted {Layout.Bounds}, backbuffer {Screen.width}x{Screen.height}), hop only");
+            Unstretch();
+            _healthFailed = true;
+        }
+
+        private bool _loggedOk;
+
+        public void Unstretch()
+        {
+            if (!Stretched) return;
+            var snap = Snapshot();
+            Stretched = false;
+            MoveTo(Home);
+            // Set right away (correct for the game's quit-time position save), and again after the re-layout.
+            Pin(snap, -_shift.dx, -_shift.dy);
+            if (_host && _host.isActiveAndEnabled) _host.StartCoroutine(PinAfterResize(snap, -_shift.dx, -_shift.dy, _window));
+        }
+
+        // ---------------- hop ----------------
+
+        public bool HopTo(int monitor)
+        {
+            if (Stretched || !HopAvailable || monitor < 0 || monitor >= Layout.Monitors.Count || monitor == CurrentMonitor) return false;
+            MoveTo(monitor);
+            return true;
+        }
+
+        public void HopHome()
+        {
+            if (!Stretched && CurrentMonitor != Home) MoveTo(Home);
+        }
+
+        private void MoveTo(int monitor)
+        {
+            TransparentWindow.OSInstance?.MoveWindowToMonitor(monitor);
+            CurrentMonitor = monitor;
+            _window = Native.WindowRect(_hwnd);
+            UpdateActive();
+        }
+
+        private void UpdateActive() => Active = Stretched || CurrentMonitor != Home;
+
+        // ---------------- coordinates ----------------
+
+        public IntRect Window => _window;
+
+        public Vector3 ToUnity(int x, int y)
+        {
+            var (ux, uy) = MonitorLayout.DesktopToWindow(x, y, _window);
+            return new Vector3(ux, uy, 0f);
+        }
+
+        public (int x, int y) ToDesktop(Vector3 p)
+        {
+            var (dx, dy) = MonitorLayout.WindowToDesktop(p.x, p.y, _window);
+            return ((int)dx, (int)dy);
+        }
+
+        /// <summary>Monitors the window currently covers: all of them when stretched, else the current one.</summary>
+        public MonitorLayout Covered => Stretched ? Layout : new MonitorLayout(new[] { Layout.Monitors[Mathf.Clamp(CurrentMonitor, 0, Layout.Monitors.Count - 1)] });
+
+        public Vector3 RandomPoint(int margin)
+        {
+            var (x, y) = Covered.RandomPoint(_rng, margin);
+            return ToUnity(x, y);
+        }
+
+        public Vector3 Clamp(Vector3 unityPos)
+        {
+            var (x, y) = ToDesktop(unityPos);
+            var (cx, cy) = Covered.Clamp(x, y);
+            return ToUnity(cx, cy);
+        }
+
+        /// <summary>A monitor's rect in Unity coordinates (origin bottom-left of the window).</summary>
+        public Rect MonitorRectUnity(int i)
+        {
+            var m = Layout.Monitors[i];
+            return new Rect(m.Left - _window.Left, _window.Bottom - m.Bottom, m.Width, m.Height);
+        }
+
+        public Vector3 MonitorCenterUnity(int i) => MonitorRectUnity(i).center;
+
+        private readonly System.Random _rng = new System.Random();
+
+        /// <summary>World positions of every direct child of every screen-space root canvas.</summary>
+        private static List<(Transform t, Vector3 pos)> Snapshot()
+        {
+            var list = new List<(Transform, Vector3)>();
+            foreach (var c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Where(c => c.isRootCanvas && c.renderMode == RenderMode.ScreenSpaceOverlay))
+                foreach (Transform child in c.transform) list.Add((child, child.position));
+            return list;
+        }
+
+        /// <summary>Window-relative canvases: re-place children so nothing moves on the physical desktop.</summary>
+        private static void Pin(List<(Transform t, Vector3 pos)> snap, int dx, int dy)
+        {
+            var delta = new Vector3(dx, dy, 0f);
+            foreach (var (t, pos) in snap) if (t) t.position = pos + delta;
+        }
+
+        private static IEnumerator PinAfterResize(List<(Transform t, Vector3 pos)> snap, int dx, int dy, IntRect window)
+        {
+            for (int i = 0; i < 10 && (Math.Abs(Screen.width - window.Width) > 2 || Math.Abs(Screen.height - window.Height) > 2); i++) yield return null;
+            yield return null; // one more frame for the canvas re-layout
+            Pin(snap, dx, dy);
+        }
+    }
+}

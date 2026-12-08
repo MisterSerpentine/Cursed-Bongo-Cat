@@ -12,6 +12,8 @@ namespace CursedBongo
         private readonly HotkeyEdge _hotkey = new HotkeyEdge();
         private PossessionShow _show;
         private ChaosEngine _chaos;
+        private DesktopLayer _desk;
+        private float _nextDbgPoll;
         private bool _failed;
         private float _nextWaitLog;
 
@@ -35,6 +37,18 @@ namespace CursedBongo
                     var fx = new CursedFx(_refs, _guard);
                     _show = new PossessionShow(_refs, _guard, fx, this);
                     _chaos = new ChaosEngine(_refs, _guard, fx, this);
+                    _desk = new DesktopLayer(this);
+                }
+
+                // TEMP: dev commands from BepInEx\cursed-debug.txt (no keystrokes needed while testing).
+                if (Time.unscaledTime >= _nextDbgPoll)
+                {
+                    _nextDbgPoll = Time.unscaledTime + 0.5f;
+                    var cmd = DebugCommands.Take();
+                    if (cmd == "stretch") { _desk.Refresh(); LogCat("before"); StartCoroutine(_desk.Stretch()); StartCoroutine(DbgLogCat()); }
+                    else if (cmd == "unstretch") { LogCat("before"); _desk.Unstretch(); StartCoroutine(DbgLogCat()); }
+                    else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); StartCoroutine(DbgLogCat()); }
+                    else if (cmd == "home") { _desk.HopHome(); StartCoroutine(DbgLogCat()); }
                 }
 
                 if (_hotkey.Update(Win32.IsKeyDown(Plugin.Hotkey.Value)))
@@ -57,9 +71,18 @@ namespace CursedBongo
             }
         }
 
+        private System.Collections.IEnumerator DbgLogCat()
+        {
+            yield return new WaitForSeconds(1f);
+            LogCat("after");
+        }
+
+        private void LogCat(string when) =>
+            Plugin.Log.LogInfo($"dbg: cat {when} at desktop {_desk.ToDesktop(_refs.CatRoot.position)} (window {_desk.Window}, monitor {_desk.CurrentMonitor}, active {DesktopLayer.Active})");
+
         private void OnApplicationQuit()
         {
-            try { _show?.Abort(); _chaos?.Cancel(); } catch { }
+            try { _show?.Abort(); _chaos?.Cancel(); _desk?.Unstretch(); } catch { }
         }
     }
 }
