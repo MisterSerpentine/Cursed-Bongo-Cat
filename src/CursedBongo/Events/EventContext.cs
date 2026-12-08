@@ -94,7 +94,27 @@ namespace CursedBongo
             Try(() => Desk.ReturnHomeNow());
             Try(() => G.Restore(R));
             Try(() => Fx.ForgetTilts());
-            Try(() => BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering());
+            Try(ReleaseRendering);
+        }
+
+        private bool _holdingRender;
+
+        /// <summary>
+        /// The game renders on demand with a request counter; every request must be released exactly once or it
+        /// either stops drawing mid-event (too many releases) or never idles (too few). We hold at most one.
+        /// </summary>
+        public void HoldRendering()
+        {
+            if (_holdingRender) return;
+            _holdingRender = true;
+            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+        }
+
+        public void ReleaseRendering()
+        {
+            if (!_holdingRender) return;
+            _holdingRender = false;
+            BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering();
         }
 
         private static void Try(Action a)

@@ -114,7 +114,7 @@ namespace CursedBongo
             Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
             _current = ev;
             _eventStarted = _now;
-            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+            _c.HoldRendering();
             CaptureSpeech();
             _running = _c.Host.StartCoroutine(Wrap(ev));
         }

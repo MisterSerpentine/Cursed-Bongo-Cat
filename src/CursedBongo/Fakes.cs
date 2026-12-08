@@ -138,8 +138,12 @@ namespace CursedBongo
 
         public void Track(Object o) => _made.Add(o);
 
+        /// <summary>Draw fakes behind the game's own UI (so the live cat stays on top), or in front (default).</summary>
+        public void SetBehindGame(bool behind) => _canvas.sortingOrder = behind ? -1000 : 32000;
+
         public void Clear()
         {
+            SetBehindGame(false);
             foreach (var o in _made) if (o) Object.Destroy(o);
             _made.Clear();
         }

@@ -90,7 +90,7 @@ namespace CursedBongo
             _shift = MonitorLayout.StretchShift(before, _window);
             Stretched = true;
             UpdateActive();
-            BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+            if (!_holdingRender) { _holdingRender = true; BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering(); }
 
             // Canvases re-layout their anchored children when the window resizes; wait for that, then put
             // everything back where it was on the desktop.
@@ -110,12 +110,14 @@ namespace CursedBongo
         }
 
         private bool _loggedOk;
+        private bool _holdingRender;
 
         public void Unstretch()
         {
             if (!Stretched) return;
             var snap = Snapshot();
             Stretched = false;
+            if (_holdingRender) { _holdingRender = false; BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering(); }
             MoveTo(Home);
             // Set right away (correct for the game's quit-time position save), and again after the re-layout.
             Pin(snap, -_shift.dx, -_shift.dy);
