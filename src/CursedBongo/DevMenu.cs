@@ -101,7 +101,7 @@ namespace CursedBongo
             Plugin.Log.LogInfo(Open ? "dev: menu open" : "dev: menu closed");
             // The game only stops click-through over UI while its cursor is "visible" and Gaming Mode is off: force it,
             // so clicks on the menu never land on the window behind. And it only draws on demand: keep it drawing.
-            BongoCat.OSSpecific.TransparentWindow.ForceInteractive = Open;
+            if (Open) Interactive.Hold(this); else Interactive.Release(this);
             if (Open)
             {
                 _placed = false; _dirty = true; _monitorShift = 0;

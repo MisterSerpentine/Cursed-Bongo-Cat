@@ -100,6 +100,17 @@ namespace CursedBongo
             Try(ReleaseRendering);
         }
 
+        private bool _clickable;
+
+        /// <summary>This event's fakes take clicks, even in Gaming Mode. Undone at clean-up.</summary>
+        public void Clickable()
+        {
+            if (_clickable) return;
+            _clickable = true;
+            Interactive.Hold(this);
+            OnCleanUp.Add(() => { _clickable = false; Interactive.Release(this); });
+        }
+
         private bool _holdingRender;
 
         /// <summary>

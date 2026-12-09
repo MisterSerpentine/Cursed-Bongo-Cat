@@ -102,6 +102,63 @@ namespace CursedBongo
             return root;
         }
 
+        /// <summary>
+        /// A Windows-style window: title bar and a close button (child "Close", has a Button). <paramref name="content"/>
+        /// is the body under the title bar.
+        /// </summary>
+        public RectTransform Window(string title, Vector2 size, Vector3 at, Color body, out RectTransform content)
+        {
+            var root = Panel(at, size, body, raycast: true);
+            const float bar = 34f;
+            var titleBar = Panel(new Vector2(0f, size.y / 2f - bar / 2f), new Vector2(size.x, bar), new Color(1f, 1f, 1f), root);
+            Text(titleBar, title, 16f, new Color(0.1f, 0.1f, 0.1f), TextAlignmentOptions.Left);
+            var close = Panel(new Vector2(size.x / 2f - 23f, 0f), new Vector2(46f, bar), new Color(0.9f, 0.9f, 0.9f), titleBar, raycast: true);
+            close.name = "Close";
+            close.gameObject.AddComponent<Button>();
+            Text(close, "X", 16f, new Color(0.15f, 0.15f, 0.15f));
+            content = Panel(new Vector2(0f, -bar / 2f), new Vector2(size.x, size.y - bar), new Color(0, 0, 0, 0), root);
+            return root;
+        }
+
+        /// <summary>A Windows notification card (360x96). Has a Button on the root.</summary>
+        public RectTransform Toast(string title, string body, Vector3 at)
+        {
+            var root = Panel(at, new Vector2(360f, 96f), new Color(0.13f, 0.13f, 0.15f, 0.97f), raycast: true);
+            root.gameObject.AddComponent<Button>();
+            var head = Panel(new Vector2(0f, 26f), new Vector2(360f, 32f), new Color(0, 0, 0, 0), root);
+            Text(head, "<b>" + title + "</b>", 16f, Color.white, TextAlignmentOptions.Left);
+            var text = Panel(new Vector2(0f, -14f), new Vector2(360f, 56f), new Color(0, 0, 0, 0), root);
+            Text(text, body, 14f, new Color(0.82f, 0.82f, 0.85f), TextAlignmentOptions.TopLeft);
+            return root;
+        }
+
+        /// <summary>A ring of 8 fading dots. The caller spins it (rt.Rotate(0, 0, -360 * dt)).</summary>
+        public RectTransform Spinner(RectTransform parent, Vector2 at, float radius, Color c)
+        {
+            var ring = parent ? NewRect("Spinner", parent) : NewRect("Spinner", null);
+            ring.sizeDelta = new Vector2(radius * 2f, radius * 2f);
+            if (parent) ring.anchoredPosition = at; else ring.position = at;
+            float dot = Mathf.Max(4f, radius * 0.35f);
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * (float)System.Math.PI / 4f;
+                var col = new Color(c.r, c.g, c.b, c.a * (1f - i / 9f));
+                Panel(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * radius, new Vector2(dot, dot), col, ring);
+            }
+            return ring;
+        }
+
+        /// <summary>Makes a fake clickable: adds (or reuses) a Button and makes its graphic a raycast target.</summary>
+        public static Button OnClick(RectTransform rt, System.Action a)
+        {
+            var g = rt.GetComponent<Graphic>();
+            if (g) g.raycastTarget = true;
+            var b = rt.GetComponent<Button>();
+            if (!b) b = rt.gameObject.AddComponent<Button>();
+            b.onClick.AddListener(() => a());
+            return b;
+        }
+
         public FakeProgress Progress(string label, Vector3 at)
         {
             var p = new FakeProgress();
