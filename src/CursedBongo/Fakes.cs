@@ -103,7 +103,7 @@ namespace CursedBongo
         }
 
         /// <summary>
-        /// A Windows-style window: title bar and a close button (child "Close", has a Button). <paramref name="content"/>
+        /// A Windows-style window: title bar and a close button ("TitleBar/Close", has a Button). <paramref name="content"/>
         /// is the body under the title bar.
         /// </summary>
         public RectTransform Window(string title, Vector2 size, Vector3 at, Color body, out RectTransform content)
@@ -111,6 +111,7 @@ namespace CursedBongo
             var root = Panel(at, size, body, raycast: true);
             const float bar = 34f;
             var titleBar = Panel(new Vector2(0f, size.y / 2f - bar / 2f), new Vector2(size.x, bar), new Color(1f, 1f, 1f), root);
+            titleBar.name = "TitleBar";
             Text(titleBar, title, 16f, new Color(0.1f, 0.1f, 0.1f), TextAlignmentOptions.Left);
             var close = Panel(new Vector2(size.x / 2f - 23f, 0f), new Vector2(46f, bar), new Color(0.9f, 0.9f, 0.9f), titleBar, raycast: true);
             close.name = "Close";

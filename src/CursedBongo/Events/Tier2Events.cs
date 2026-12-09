@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using CursedBongo.Core;
 using DG.Tweening;
 using UnityEngine;
+using Image = UnityEngine.UI.Image;
 
 namespace CursedBongo
 {
@@ -22,7 +23,144 @@ namespace CursedBongo
             CatEvent.Of("CatRain", 2, CatRain, cooldown: 240f, needs: Needs.Stretch, remoteSafe: true),
             CatEvent.Of("CursorKidnap", 2, CursorKidnap, cooldown: 240f, needs: Needs.RealTricks),
             CatEvent.Of("WindowBully", 2, WindowBully, cooldown: 240f, needs: Needs.RealTricks),
+            CatEvent.Of("FakeUpdate", 2, FakeUpdate, cooldown: 240f, remoteSafe: true),
+            CatEvent.Of("Captcha", 2, Captcha, cooldown: 240f, remoteSafe: true),
+            CatEvent.Of("Hacker", 2, Hacker, cooldown: 240f, remoteSafe: true),
         };
+
+        /// <summary>Moves a fake away from the cursor when it comes within <paramref name="radius"/>. True if it moved.</summary>
+        public static bool RunAway(RectTransform rt, System.Func<Vector3, Vector3> clamp, float radius, float speed)
+        {
+            Vector2 cursor = Win32.CursorUnityPos();
+            Vector2 away = (Vector2)rt.position - cursor;
+            if (away.magnitude >= radius) return false;
+            Vector2 dir = away.magnitude < 1f ? Vector2.right : away / away.magnitude;
+            rt.position = clamp(rt.position + (Vector3)(dir * speed * Time.deltaTime));
+            return true;
+        }
+
+        private static Rect CatMonitor(EventContext c) => c.Desk.MonitorRectUnity(c.Desk.CurrentMonitor);
+
+        private static System.Func<Vector3, Vector3> ClampTo(Rect r, float mx, float my) =>
+            p => new Vector3(Mathf.Clamp(p.x, r.xMin + mx, r.xMax - mx), Mathf.Clamp(p.y, r.yMin + my, r.yMax - my), 0f);
+
+        /// <summary>"Installing Cat 2.0": a blue update screen over the cat's monitor that counts to 97, back down, then 404%.</summary>
+        private static IEnumerator FakeUpdate(EventContext c)
+        {
+            c.Clickable();
+            var r = CatMonitor(c);
+            var screen = c.Fakes.FullScreen(r, new Color(0f, 0.35f, 0.7f, 0.82f));
+            bool clicked = false;
+            Fakes.OnClick(screen, () => clicked = true);
+            var spin = c.Fakes.Spinner(screen, new Vector2(0f, 90f), 22f, Color.white);
+            var pctBox = c.Fakes.Panel(new Vector2(0f, 10f), new Vector2(900f, 50f), new Color(0, 0, 0, 0), screen);
+            var pct = c.Fakes.Text(pctBox, "Working on updates  0%", 30f, Color.white);
+            var subBox = c.Fakes.Panel(new Vector2(0f, -70f), new Vector2(900f, 90f), new Color(0, 0, 0, 0), screen);
+            var sub = c.Fakes.Text(subBox, "Installing Cat 2.0\nDon't turn off your computer.", 24f, Color.white);
+            const float duration = 20f;
+            for (float t = 0; t < duration && !clicked; t += Time.deltaTime)
+            {
+                pct.text = $"Working on updates  {Mathf.RoundToInt(Core.UpdateCurve.Percent(t, duration))}%";
+                if (spin) spin.localRotation = Quaternion.Euler(0f, 0f, -300f * t);
+                yield return null;
+            }
+            if (clicked) { c.Say("HEY i was updating"); yield return new WaitForSeconds(0.8f); yield break; }
+            pct.text = "Update failed successfully";
+            sub.text = "Your cat is now Cat 1.0. Undoing changes forever.";
+            if (spin) spin.gameObject.SetActive(false);
+            Sfx.Play(Core.SoundSynth.Ding, 1f, 0f);
+            for (float t = 0; t < 2f && !clicked; t += Time.deltaTime) yield return null;
+        }
+
+        /// <summary>"Select all squares with a cat": every square is the cat, and Verify runs away.</summary>
+        private static IEnumerator Captcha(EventContext c)
+        {
+            c.Clickable();
+            var r = CatMonitor(c);
+            var win = c.Fakes.Window("I'm not a robot", new Vector2(420f, 540f), r.center, new Color(0.97f, 0.97f, 0.97f), out var body);
+            bool closed = false, verified = false;
+            Fakes.OnClick((RectTransform)win.Find("TitleBar/Close"), () => closed = true);
+            var head = c.Fakes.Panel(new Vector2(0f, 200f), new Vector2(400f, 80f), new Color(0.26f, 0.52f, 0.96f), body);
+            c.Fakes.Text(head, "Select all squares with a <b>cat</b>", 22f, Color.white);
+
+            var squares = new List<Image>();
+            var sprite = c.R.BodyImage ? c.R.BodyImage.sprite : null;
+            for (int row = 0; row < 3; row++)
+                for (int col = 0; col < 3; col++)
+                {
+                    var sq = c.Fakes.Panel(new Vector2((col - 1) * 118f, -20f + (1 - row) * 118f), new Vector2(110f, 110f), Color.white, body);
+                    var pic = c.Fakes.Panel(Vector2.zero, new Vector2(96f, 96f), new Color(0.9f, 0.9f, 0.9f), sq);
+                    var img = pic.GetComponent<Image>();
+                    if (sprite) { img.sprite = sprite; img.color = Color.white; img.preserveAspect = true; }
+                    var frame = sq.GetComponent<Image>();
+                    Fakes.OnClick(sq, () => frame.color = frame.color == Color.white ? new Color(0.26f, 0.52f, 0.96f) : Color.white);
+                    squares.Add(frame);
+                }
+
+            var statusBox = c.Fakes.Panel(new Vector2(-80f, -225f), new Vector2(220f, 36f), new Color(0, 0, 0, 0), body);
+            var status = c.Fakes.Text(statusBox, "", 16f, new Color(0.8f, 0.1f, 0.1f), TMPro.TextAlignmentOptions.Left);
+            var verify = c.Fakes.Panel(new Vector2(140f, -225f), new Vector2(110f, 36f), new Color(0.26f, 0.52f, 0.96f), body, raycast: true);
+            c.Fakes.Text(verify, "<b>VERIFY</b>", 17f, Color.white);
+            Fakes.OnClick(verify, () => verified = true);
+            var clamp = ClampTo(r, 60f, 30f);
+
+            string[] wrong = { "Please try again.", "Wrong. There were more cats.", "Are you even trying?" };
+            int tries = 0;
+            float nextHelp = 6f;
+            for (float t = 0; t < 26f && !closed && tries < 3; t += Time.deltaTime)
+            {
+                RunAway(verify, clamp, 200f, 700f);
+                if (t >= nextHelp) { verified = true; c.Fx.SelfTap(); } // the cat "helps" by pressing it
+                if (verified)
+                {
+                    verified = false;
+                    nextHelp = t + 6f;
+                    status.text = wrong[tries];
+                    foreach (var sq in squares) if (sq) sq.color = Color.white;
+                    Sfx.Play(Core.SoundSynth.Ding, 0.8f, 0f);
+                    tries++;
+                }
+                yield return null;
+            }
+            if (closed) { c.Say("coward"); yield return new WaitForSeconds(0.8f); yield break; }
+            status.text = "<b>you are not a cat</b>";
+            c.Say("ur not one of us");
+            yield return new WaitForSeconds(1.5f);
+        }
+
+        /// <summary>A green-on-black terminal the cat "hacks" in, typing on its bongos in sync.</summary>
+        private static IEnumerator Hacker(EventContext c)
+        {
+            c.Clickable();
+            var r = CatMonitor(c);
+            var at = ClampTo(r, 330f, 200f)(c.Root.position + new Vector3(0f, 300f, 0f));
+            var term = c.Fakes.Panel(at, new Vector2(640f, 380f), new Color(0.02f, 0.03f, 0.02f, 0.92f), raycast: true);
+            bool clicked = false;
+            Fakes.OnClick(term, () => clicked = true);
+            var text = c.Fakes.Text(term, "", 17f, new Color(0.2f, 1f, 0.3f), TMPro.TextAlignmentOptions.TopLeft);
+            var shown = new List<string>();
+            System.Action<string> add = line =>
+            {
+                shown.Add(line);
+                if (shown.Count > 12) shown.RemoveAt(0);
+                text.text = "<mspace=0.55em>" + string.Join("\n", shown.ToArray()) + "</mspace>";
+            };
+            c.Say("i'm in");
+            add("C:\\CAT> hack.exe --target=treats.db");
+            for (float t = 0; t < 15f && !clicked;)
+            {
+                float wait = Random.Range(0.35f, 0.7f);
+                for (float w = 0; w < wait && !clicked; w += Time.deltaTime) yield return null;
+                t += wait;
+                add("> " + Lines.Hacker.Next());
+                c.Fx.SelfTap();
+            }
+            if (clicked) { c.Say("u saw nothing"); yield return new WaitForSeconds(0.8f); yield break; }
+            add("<color=#7CFF7C><b>ACCESS GRANTED: treats.db</b></color>");
+            Sfx.Play(Core.SoundSynth.Ding, 1f, 0f);
+            c.Say("hehehe");
+            for (float t = 0; t < 2f && !clicked; t += Time.deltaTime) yield return null;
+        }
 
         /// <summary>Grabs your real mouse cursor and drags it in circles around the cat for 3 seconds.</summary>
         private static IEnumerator CursorKidnap(EventContext c)
@@ -248,13 +386,7 @@ namespace CursedBongo
             c.Fx.Punch(0.3f);
             for (float t = 0; t < 8f && !clicked; t += Time.deltaTime)
             {
-                Vector2 cursor = Win32.CursorUnityPos();
-                Vector2 away = (Vector2)popup.position - cursor;
-                if (away.magnitude < 260f)
-                {
-                    Vector2 dir = away.magnitude < 1f ? Vector2.right : away / away.magnitude;
-                    popup.position = c.Desk.Clamp(popup.position + (Vector3)(dir * 1100f * Time.deltaTime));
-                }
+                RunAway(popup, c.Desk.Clamp, 260f, 1100f);
                 yield return null;
             }
             if (clicked) { c.Say("how did u click that"); c.Fx.Hearts(6, popup.position); }

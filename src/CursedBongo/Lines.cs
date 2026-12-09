@@ -77,6 +77,19 @@ namespace CursedBongo
             "Spotify|Now playing: 10 hours of bongo",
         }, Rng);
 
+        /// <summary>The fake hacker terminal's scrolling output.</summary>
+        public static readonly LinePool Hacker = new LinePool(new[]
+        {
+            "downloading_more_cat.exe ... 100%", "bypassing dog firewall", "injecting tuna into mainframe",
+            "decrypting ur browser history (lol)", "ping 127.0.0.meow", "sudo give-treats --force",
+            "rm -rf /vacuum_cleaner", "brute forcing fridge.lock ... 3/9 lives used", "uploading hairball to the cloud",
+            "compiling purr.c with -O3", "hacking the bongos: tightening skins", "scanning for laser pointers ... 1 found",
+            "overriding bath_time.cfg", "accessing /dev/catnip", "spoofing MAC address to 00:CA:7C:A7:00:00",
+            "mining catcoin ... 0.0001 CAT", "disabling dog.dll", "routing through 7 proxies and 1 cardboard box",
+            "cracking password: ********** (it was 'meow')", "deleting monday.exe", "SELECT * FROM treats WHERE mine = true",
+            "patching gravity.sys for table pushing", "knocking glass_of_water off desk.sys",
+        }, Rng);
+
         /// <summary>What the cat yells when it snaps out of "Not Responding".</summary>
         public static readonly LinePool NotResponding = new LinePool(new[]
         {
