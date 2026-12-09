@@ -92,7 +92,7 @@ namespace CursedBongo
             if (_stretch != null) { _host.StopCoroutine(_stretch); _stretch = null; }
             foreach (var c in _clones) if (c) c.DOKill();
             _clones.Clear();
-            _desk?.ReturnHomeNow();
+            _desk?.Settle();
             _g.Restore(_r);
             _fx.ForgetTilts();
             Running = false;
@@ -243,7 +243,15 @@ namespace CursedBongo
                     if (entered)
                     {
                         // Wake up on the wrong monitor, confused.
-                        if (_desk != null)
+                        if (_desk != null && _desk.Roaming && _desk.Stretched)
+                        {
+                            int n = _desk.Layout.Monitors.Count;
+                            int m = (_desk.CurrentMonitor + Random.Range(1, n)) % n;
+                            var r = _desk.MonitorRectUnity(m);
+                            _desk.MoveFrameTo(new Vector3(Random.Range(r.xMin + r.width * 0.25f, r.xMax - r.width * 0.25f),
+                                Random.Range(r.yMin + r.height * 0.25f, r.yMax - r.height * 0.25f), 0f));
+                        }
+                        else if (_desk != null)
                         {
                             _desk.ReturnHomeNow();
                             int n = _desk.Layout.Monitors.Count;

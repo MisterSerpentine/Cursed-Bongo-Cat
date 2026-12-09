@@ -29,6 +29,9 @@ namespace CursedBongo
         private string _forceOnce;
 
         public bool Running => _running != null;
+
+        /// <summary>True during the 10-minute pause after F10.</summary>
+        public bool Panicked => _now < _pausedUntil;
         public float Control => _meter.Value;
 
         /// <summary>Things outside the takeover that should hold it off (the stalker, the nuclear show).</summary>

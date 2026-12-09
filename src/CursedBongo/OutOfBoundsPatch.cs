@@ -22,6 +22,13 @@ namespace CursedBongo
         private static bool Prefix() => !DesktopLayer.Active;
     }
 
+    /// <summary>F1 (the game's reset) centres the cat on its window: bring the window home first.</summary>
+    [HarmonyPatch(typeof(MainCat), nameof(MainCat.Reset))]
+    public static class ResetPatch
+    {
+        private static void Prefix() => RoamController.OnReset();
+    }
+
     /// <summary>Quitting mid-event: put the window home first, so the game's quit-time save is correct.</summary>
     [HarmonyPatch(typeof(MainCat), nameof(MainCat.OnApplicationQuit))]
     public static class QuitPatch

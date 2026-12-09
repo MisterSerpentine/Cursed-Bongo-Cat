@@ -97,7 +97,7 @@ namespace CursedBongo
             foreach (var undo in OnCleanUp.ToArray()) Try(undo);
             OnCleanUp.Clear();
             Try(() => Fakes?.Clear());
-            Try(() => Desk.ReturnHomeNow());
+            Try(() => Desk.Settle());
             Try(() => G.Restore(R));
             Try(() => Fx.ForgetTilts());
             Try(ReleaseRendering);

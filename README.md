@@ -14,8 +14,11 @@ Upgrading from 1.x: just copy the new zip over the old files.
 
 ## What it does
 
-**The takeover (2.0).** The cat decides for itself when to act. It escapes its monitor and roams **all**
-your monitors, any setup: one screen, three, stacked, mixed sizes. It gets bolder the longer you use it:
+**The takeover (2.0).** The cat decides for itself when to act. It lives across **all** your monitors, any
+setup: one screen, three, stacked, mixed sizes. Between tricks it wanders to a random spot on a random
+monitor now and then, and you can drag it onto any monitor yourself. It goes back to its home monitor while
+a game menu is open, while a fullscreen game or video is in front, for 10 minutes after F10, and when you
+quit. It gets bolder the longer you use it:
 
 - **Twitchy** (from the start): long cat, pancake, fat, tiny, upside down, rainbow, teleport, clones,
   farts, drum solos, spinning, vibrating, flickering, staring at you, copying your typing, a fake second
@@ -89,7 +92,7 @@ are picked by clicking the row and pressing a key. Changes save immediately; no 
 | `FriendEffects` | `true` | show modded friends' possessions on their cat, let their KABOOM haunt yours |
 | `AutoOpenChests` | `false` | open ready chests automatically (spends pets) |
 | `Takeover` | `true` | the cat acts on its own (false = 1.x behaviour) |
-| `MultiMonitor` | `Auto` | `Auto` roam all monitors (falls back to hopping), `HopOnly`, `Off` |
+| `MultiMonitor` | `Auto` | `Auto` live across all monitors (falls back to hopping), `EventsOnly` only leave the home monitor during tricks, `HopOnly`, `Off` |
 | `RealWorldTricks` | `true` | mouse, window and Notepad tricks |
 | `PanicKey` | `F10` | |
 | `Sounds` | `true` | the cat's noises |
@@ -115,10 +118,11 @@ The plugin targets **net472**, not netstandard: the game has no `netstandard.dll
 
 ## How the monitor escape works
 
-The whole game is one transparent, borderless window on one monitor. During an event the mod stretches
-that window over the bounding box of all monitors and cuts its region to the exact monitor rectangles, so
-dead corners between differently sized monitors stay clickable. Afterwards it shrinks back to the game's
-chosen monitor. Clicks still pass through everywhere except the cat. If stretching misbehaves on a
+The whole game is one transparent, borderless window on one monitor. The mod stretches that window over
+the bounding box of all monitors and cuts its region to the exact monitor rectangles, so dead corners
+between differently sized monitors stay clickable. With `MultiMonitor = Auto` it stays stretched, and the
+cat's resting spot (the game's own drag frame) can sit on any monitor. It shrinks back to the game's chosen
+monitor, with the cat put back on that monitor, whenever it has to go home (see above). Clicks still pass through everywhere except the cat. If stretching misbehaves on a
 setup, the mod notices and falls back to hopping the window between monitors. Window moves never take
 keyboard focus.
 

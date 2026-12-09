@@ -309,6 +309,24 @@ namespace CursedBongo
             var root = c.Root;
             var home = c.G.HomeScale;
             int hops = Random.Range(3, 6);
+            if (c.Desk.Roaming && c.Desk.Stretched)
+            {
+                // Roaming: the window already covers every monitor, so the cat's resting spot hops instead,
+                // and it stays wherever the last hop lands.
+                for (int i = 0; i < hops; i++)
+                {
+                    int m = c.OtherMonitor();
+                    if (m < 0) yield break;
+                    root.DOKill();
+                    root.DOScale(Vector3.zero, 0.15f);
+                    yield return new WaitForSeconds(0.2f);
+                    c.Desk.MoveFrameTo(c.PointOn(m, 0.25f));
+                    root.DOScale(home, 0.25f).SetEase(Ease.OutBack);
+                    c.Say(Lines.Taunt.Next());
+                    yield return new WaitForSeconds(1.5f);
+                }
+                yield break;
+            }
             for (int i = 0; i < hops; i++)
             {
                 root.DOKill();

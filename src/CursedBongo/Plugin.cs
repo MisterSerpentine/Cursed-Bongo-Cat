@@ -38,7 +38,7 @@ namespace CursedBongo
 
             Takeover = Config.Bind("Takeover", "Takeover", true, "The cat acts on its own: escapes, hops, fakes, real tricks. Off = v1 behaviour.");
             MultiMonitor = Config.Bind("Takeover", "MultiMonitor", MultiMonitorMode.Auto,
-                "Auto = stretch over all monitors (falls back to hopping), HopOnly = only hop between monitors, Off = stay on one monitor.");
+                "Auto = the cat lives across all monitors (falls back to hopping), EventsOnly = only leaves its monitor during events, HopOnly = only hop between monitors, Off = stay on one monitor.");
             RealWorldTricks = Config.Bind("Takeover", "RealWorldTricks", true, "Let the cat move your mouse, shove windows around (put back after) and open Notepad.");
             PanicKey = Config.Bind("Takeover", "PanicKey", KeyCode.F10, "Stops the current event and pauses the cat for 10 minutes. F1-F12 or A-Z.");
             Sounds = Config.Bind("Sound", "Sounds", true, "The cat makes (synthesized) noises. Local only, never sent to the party.");
@@ -52,7 +52,8 @@ namespace CursedBongo
                 h.PatchAll(typeof(OutOfBoundsPatch));
                 h.PatchAll(typeof(RecordPositionPatch));
                 h.PatchAll(typeof(QuitPatch));
-                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit");
+                h.PatchAll(typeof(ResetPatch));
+                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit, Reset");
             }
             catch (System.Exception e) { Log.LogError($"harmony: patch failed, the cat may get pulled back on-screen: {e}"); }
 

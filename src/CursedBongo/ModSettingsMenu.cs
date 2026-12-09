@@ -93,7 +93,8 @@ namespace CursedBongo
                 v => $"Chaos level: {(int)v} ({ChaosNames[Mathf.Clamp((int)v, 0, 3)]})"));
             Toggle("Takeover", "The cat acts on its own: escapes, hops, fakes, screen events.", Plugin.Takeover);
             Toggle("Real-world tricks", "Moves your mouse, shoves windows (puts them back) and writes Notepad letters.", Plugin.RealWorldTricks);
-            Cycle("Multi-monitor", Plugin.MultiMonitor, m => m == MultiMonitorMode.HopOnly ? "hop only" : m.ToString().ToLowerInvariant());
+            Cycle("Multi-monitor", Plugin.MultiMonitor, m =>
+                m == MultiMonitorMode.Auto ? "roam everywhere" : m == MultiMonitorMode.EventsOnly ? "events only" : m == MultiMonitorMode.HopOnly ? "hop only" : "off");
             Toggle("Share with party", "Speech bubbles, pats, emotes and possession cues go to your lobby.", Plugin.ShareWithParty);
             Toggle("Friend effects", "Friends with the mod: their possession shows on their cat here, and their KABOOM can haunt yours.", Plugin.FriendEffects);
             Toggle("Auto-open chests", "Opens ready chests for you, spending pets. May break the game's rules: use at your own risk.", Plugin.AutoOpenChests);

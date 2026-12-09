@@ -19,6 +19,8 @@ namespace CursedBongo
         private Takeover _takeover;
         private ModSettingsMenu _menu;
         private ModLink _link;
+        private RoamController _roam;
+        private RealTricks _real;
         private readonly ChestAutoOpener _chests = new ChestAutoOpener();
         private bool _failed;
         private float _nextWaitLog;
@@ -54,11 +56,13 @@ namespace CursedBongo
                     if (_show.Running) _show.Abort();
                     _chaos.Cancel();
                     _takeover.Panic();
+                    _desk.ReturnHomeNow(); // roaming waits out the pause at home
                 }
 
                 if (_hotkey.Update(keysOk && Win32.IsKeyDown(Plugin.Hotkey.Value))) ToggleNuclear();
 
                 _link?.Tick();
+                _roam?.Tick();
                 _chests.Tick();
 
                 float dt = Time.unscaledDeltaTime;
@@ -91,11 +95,13 @@ namespace CursedBongo
             _desk = new DesktopLayer(this);
             _show = new PossessionShow(_refs, _guard, fx, this, _desk);
             _chaos = new ChaosEngine(_refs, _guard, fx, this);
-            var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this, Fakes = new Fakes(_refs), Real = new RealTricks(_desk) };
+            var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this, Fakes = new Fakes(_refs), Real = _real = new RealTricks(_desk) };
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
             _menu = ModSettingsMenu.TryBuild();
+            _roam = new RoamController(_desk, this, () => _takeover.Running || _show.Running || _chaos.Stalking,
+                () => _takeover.Panicked, () => _real.IsForegroundFullscreen());
             _link = new ModLink(_refs, fx, () => _show.Running || _takeover.Running);
             PartyShare.Link = _link;
         }
