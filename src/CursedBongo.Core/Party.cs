@@ -24,6 +24,30 @@ namespace CursedBongo.Core
 
         public static string Encode(ModCue cue) => Prefix + cue;
 
+        /// <summary>Lobby member data key: "1" when this player lets friends trigger tricks on their cat.</summary>
+        public const string TriggersMemberKey = "cursedbongo_t";
+
+        private static readonly Regex EventName = new Regex(@"^[A-Za-z0-9_]{1,40}\z");
+        private static readonly Regex TriggerMessage = new Regex(@"^cb1:T:([A-Za-z0-9_]{1,40}):(\*|\d{1,20})\z");
+
+        /// <summary>"cb1:T:&lt;event&gt;:&lt;target&gt;", target "*" (0) for everyone.</summary>
+        public static string EncodeTrigger(string eventName, ulong target)
+        {
+            if (eventName == null || !EventName.IsMatch(eventName)) throw new ArgumentException($"bad event name '{eventName}'", nameof(eventName));
+            return Prefix + "T:" + eventName + ":" + (target == 0 ? "*" : target.ToString());
+        }
+
+        public static bool TryDecodeTrigger(string message, out string eventName, out ulong target)
+        {
+            eventName = null; target = 0;
+            if (message == null) return false;
+            var m = TriggerMessage.Match(message);
+            if (!m.Success) return false;
+            if (m.Groups[2].Value != "*" && !ulong.TryParse(m.Groups[2].Value, out target)) return false;
+            eventName = m.Groups[1].Value;
+            return true;
+        }
+
         public static bool TryDecode(string message, out ModCue cue)
         {
             cue = default;

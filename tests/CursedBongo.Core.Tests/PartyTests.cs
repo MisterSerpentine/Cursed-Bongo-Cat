@@ -91,3 +91,34 @@ public class ChestTimerTests
         Assert.True(c.ShouldOpen(true, 30f));
     }
 }
+
+public class TriggerProtocolTests
+{
+    [Theory]
+    [InlineData("Fart", 0UL, "cb1:T:Fart:*")]
+    [InlineData("CloneBurst", 76561197960287930UL, "cb1:T:CloneBurst:76561197960287930")]
+    public void Trigger_RoundTrips(string name, ulong target, string wire)
+    {
+        string msg = PartyProtocol.EncodeTrigger(name, target);
+        Assert.Equal(wire, msg);
+        string json = PartyProtocol.ToJson(PartyProtocol.Channel, msg);
+        Assert.True(PartyProtocol.TryReadLobbyMessage(json, out _, out string back));
+        Assert.True(PartyProtocol.TryDecodeTrigger(back, out string n, out ulong t));
+        Assert.Equal(name, n);
+        Assert.Equal(target, t);
+    }
+
+    [Theory]
+    [InlineData(null)] [InlineData("cb1:T:")] [InlineData("cb1:T:Fart")] [InlineData("cb1:T:Fart:")] [InlineData("cb1:T:Far t:*")]
+    [InlineData("cb1:T:Fart:12a")] [InlineData("cb1:T:Fart:123456789012345678901")] [InlineData("cb1:T:Fart:99999999999999999999")]
+    [InlineData("cb1:T:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA:*")] [InlineData("cb2:T:Fart:*")] [InlineData("cb1:T:Fart:*:x")]
+    public void Trigger_RejectsMalformed(string message) => Assert.False(PartyProtocol.TryDecodeTrigger(message, out _, out _));
+
+    [Fact]
+    public void Trigger_IsNotACue() => Assert.False(PartyProtocol.TryDecode("cb1:T:Fart:*", out _));
+
+    [Theory]
+    [InlineData("a b")] [InlineData("")] [InlineData("x\"")]
+    public void EncodeTrigger_RejectsBadNames(string name) =>
+        Assert.Throws<System.ArgumentException>(() => PartyProtocol.EncodeTrigger(name, 0));
+}
