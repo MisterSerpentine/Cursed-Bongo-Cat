@@ -53,7 +53,8 @@ namespace CursedBongo
                 h.PatchAll(typeof(RecordPositionPatch));
                 h.PatchAll(typeof(QuitPatch));
                 h.PatchAll(typeof(ResetPatch));
-                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit, Reset");
+                h.PatchAll(typeof(DisplacedPatch));
+                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit, Reset, IsDisplaced");
             }
             catch (System.Exception e) { Log.LogError($"harmony: patch failed, the cat may get pulled back on-screen: {e}"); }
 

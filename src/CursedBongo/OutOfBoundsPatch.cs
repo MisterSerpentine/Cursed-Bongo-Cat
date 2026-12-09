@@ -22,6 +22,22 @@ namespace CursedBongo
         private static bool Prefix() => !DesktopLayer.Active;
     }
 
+    /// <summary>
+    /// The game watches its window once a second and, if it isn't exactly where the game placed it for two polls in a
+    /// row, moves it back to the main monitor. A stretched or hopped window is "displaced" on purpose: while the cat
+    /// is loose, it isn't. Real display changes (a monitor plugged in) are still caught by the game's layout check.
+    /// </summary>
+    [HarmonyPatch(typeof(OSSpecific.Transparency.WinTransparentWindow), "IsDisplaced", MethodType.Getter)]
+    public static class DisplacedPatch
+    {
+        private static bool Prefix(ref bool __result)
+        {
+            if (!DesktopLayer.Active) return true;
+            __result = false;
+            return false;
+        }
+    }
+
     /// <summary>F1 (the game's reset) centres the cat on its window: bring the window home first.</summary>
     [HarmonyPatch(typeof(MainCat), nameof(MainCat.Reset))]
     public static class ResetPatch

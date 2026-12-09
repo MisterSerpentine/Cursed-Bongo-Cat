@@ -41,6 +41,7 @@ namespace CursedBongo
             if (now < _next) return;
             _next = now + 1f;
 
+            if (_desk.CheckStretchLost()) _layoutKey = null; // roaming starts again on a later tick
             bool busy = _busy();
             _desk.Refresh(); // while stretched this only re-reads the monitors
             string key = string.Join("|", _desk.Layout.Monitors);

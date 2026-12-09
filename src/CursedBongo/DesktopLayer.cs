@@ -100,15 +100,36 @@ namespace CursedBongo
         {
             if (!Roaming) return;
             Roaming = false;
+            _generation++; // cancels a Stretch that is still waiting to place the window
             Plugin.Log.LogInfo("desktop: roaming stopped");
             var f = GameRefs.Frame;
+            if (f) f.DOKill(); // a wander in flight would keep sliding toward a stretched-space target
             if (Stretched && f && MonitorUnder(f.position) != Home)
             {
-                f.DOKill();
                 if (_anchor.HasValue) f.position = ToUnity(_anchor.Value.x, _anchor.Value.y);
                 else f.position = MonitorCenterUnity(Home);
             }
             Unstretch();
+        }
+
+        /// <summary>
+        /// The game (or Windows) moved the window behind our back, e.g. after a monitor was plugged in: the stretch is
+        /// gone. Forget it without re-pinning anything (the game has already laid itself out for its new window).
+        /// </summary>
+        public bool CheckStretchLost()
+        {
+            if (!Stretched || _hwnd == IntPtr.Zero) return false;
+            var now = Native.WindowRect(_hwnd);
+            if (now.Equals(_window)) return false;
+            Plugin.Log.LogWarning($"desktop: window moved to {now} while stretched over {_window}; stretch lost");
+            _generation++;
+            _pendingPin = null;
+            Stretched = false;
+            Roaming = false;
+            _anchor = null;
+            if (_holdingRender) { _holdingRender = false; BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering(); }
+            Refresh();
+            return true;
         }
 
         /// <summary>Remembers where the frame sits while it is on the home monitor (called about once a second).</summary>
