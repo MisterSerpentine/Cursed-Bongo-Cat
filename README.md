@@ -48,8 +48,15 @@ Unity audio engine is switched off), so the mod plays through Windows directly: 
 Cursed settings tab, or "Bongo Cat" in the Windows volume mixer. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
 `heartbeat.wav`, …, see `SoundSynth.All`) in `BepInEx\plugins\CursedBongo\sounds`.
 
-**Party sharing**: in a *private or friends-only* lobby, the cat's lines and a pat on everyone's cat at the
-climax are sent to the party, so friends without the mod see some of it. Never in public lobbies.
+**Party sharing**: in a lobby, the cat's lines, a pat on everyone's cat and one of your own emotes at the
+climax are sent to the party, so friends without the mod see some of it. Friends who **also** have the mod
+see more: their copy of your cat shakes, spins and makes the noises as your possession plays out, and your
+KABOOM briefly haunts their cat. That runs over a channel the game itself ignores. Received effects only
+ever touch the cats on screen: never the mouse, windows, events or items, and they're rate-limited.
+Turn them off with `FriendEffects`.
+
+**Auto-open chests** (off by default): opens the cosmetic and emote chests once they're ready, spending
+pets exactly like a click. Automating chests may break the game's rules, so it's opt-in, at your own risk.
 
 ## What it never does
 
@@ -78,7 +85,9 @@ are picked by clicking the row and pressing a key. Changes save immediately; no 
 |---|---|---|
 | `Hotkey` | `F9` | F1–F12 or A–Z |
 | `ChaosLevel` | `3` | 0 off (F9 still works), 1 mild, 2 spicy, 3 unhinged. Read live, no restart |
-| `ShareWithParty` | `true` | send lines/pats in private or friends-only lobbies |
+| `ShareWithParty` | `true` | send lines, pats, emotes and possession cues to the lobby |
+| `FriendEffects` | `true` | show modded friends' possessions on their cat, let their KABOOM haunt yours |
+| `AutoOpenChests` | `false` | open ready chests automatically (spends pets) |
 | `Takeover` | `true` | the cat acts on its own (false = 1.x behaviour) |
 | `MultiMonitor` | `Auto` | `Auto` roam all monitors (falls back to hopping), `HopOnly`, `Off` |
 | `RealWorldTricks` | `true` | mouse, window and Notepad tricks |
@@ -122,7 +131,7 @@ plugin into the game folder.
 ```powershell
 dotnet test tests/CursedBongo.Core.Tests               # monitor maths, director, memory, safety rules
 dotnet build src/CursedBongo -c Release                 # finds Bongo Cat in your Steam libraries
-pwsh -File scripts/package.ps1 -Version 2.1.0          # -> dist\CursedBongo-2.1.0.zip
+pwsh -File scripts/package.ps1 -Version 2.2.0          # -> dist\CursedBongo-2.2.0.zip
 ```
 
 The build finds Bongo Cat in any of your Steam libraries. If it can't (or you have a copy elsewhere), add

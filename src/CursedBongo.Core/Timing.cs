@@ -79,7 +79,7 @@ namespace CursedBongo.Core
         public ShareGate(float speechCooldownSeconds) => _cooldown = speechCooldownSeconds;
 
         public bool CanShare(bool enabled, LobbyKind kind) =>
-            enabled && (kind == LobbyKind.Private || kind == LobbyKind.FriendsOnly);
+            enabled ;
 
         public bool TryTakeSpeechSlot(float nowSeconds)
         {

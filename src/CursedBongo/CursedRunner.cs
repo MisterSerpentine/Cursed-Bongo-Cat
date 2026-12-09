@@ -18,6 +18,8 @@ namespace CursedBongo
         private DesktopLayer _desk;
         private Takeover _takeover;
         private ModSettingsMenu _menu;
+        private ModLink _link;
+        private readonly ChestAutoOpener _chests = new ChestAutoOpener();
         private bool _failed;
         private float _nextWaitLog;
 
@@ -56,6 +58,9 @@ namespace CursedBongo
 
                 if (_hotkey.Update(keysOk && Win32.IsKeyDown(Plugin.Hotkey.Value))) ToggleNuclear();
 
+                _link?.Tick();
+                _chests.Tick();
+
                 float dt = Time.unscaledDeltaTime;
                 _chaos.Paused = _show.Running;
                 _show.Tick(dt);
@@ -91,6 +96,8 @@ namespace CursedBongo
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
             _menu = ModSettingsMenu.TryBuild();
+            _link = new ModLink(_refs, fx, () => _show.Running || _takeover.Running);
+            PartyShare.Link = _link;
         }
 
 #if DEBUG
@@ -127,6 +134,7 @@ namespace CursedBongo
 
         private void OnApplicationQuit()
         {
+            try { _link?.Dispose(); } catch { }
             try { Sfx.StopAll(); _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
             Sfx.Shutdown();
         }

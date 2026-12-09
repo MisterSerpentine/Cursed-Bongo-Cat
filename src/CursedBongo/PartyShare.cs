@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using BongoCat;
 using BongoCat.Multiplayer;
 using CursedBongo.Core;
 using Heathen.SteamworksIntegration;
@@ -7,9 +9,12 @@ using UnityEngine;
 
 namespace CursedBongo
 {
-    /// <summary>Shows effects locally and, in Private/FriendsOnly lobbies only, sends the vanilla-visible parts to the party.</summary>
+    /// <summary>Shows effects locally and, when sharing is on and there is a lobby, sends them to the party.</summary>
     public static class PartyShare
     {
+        /// <summary>The mod-to-mod channel; null until the runner has built it.</summary>
+        public static ModLink Link;
+
         private static readonly ShareGate Gate = new ShareGate(3f);
         private static LobbyKind _lastBlockedLogged = LobbyKind.None;
 
@@ -33,11 +38,31 @@ namespace CursedBongo
             });
         }
 
-        private static bool Allowed()
+        /// <summary>Tells modded friends what this cat is doing (vanilla clients ignore it).</summary>
+        public static void Cue(ModCue cue) => Link?.Send(cue);
+
+        /// <summary>Fires one of the player's own emotes: here, and at the party. Never a consumable (snowballs).</summary>
+        public static void ShowOffEmote(GameRefs r)
+        {
+            try
+            {
+                var inv = CatInventory.Instance;
+                if (!inv || !r.Emotes) return;
+                var owned = inv.Items.Where(i => i != null && i.IsEmote && !i.IsConsumable && i.IsOwned).ToList();
+                if (owned.Count == 0) return;
+                var emote = owned[UnityEngine.Random.Range(0, owned.Count)];
+                r.Emotes.SpawnEmoteParticle(emote);
+                if (Allowed()) SteamMultiplayer.SendEmote(emote);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"CursedBongo: emote failed: {e.Message}"); }
+        }
+
+        public static bool Allowed(bool quiet = false)
         {
             LobbyKind kind = CurrentKind();
+            if (kind == LobbyKind.None) return false; // no lobby: nothing to send to
             if (Gate.CanShare(Plugin.ShareWithParty.Value, kind)) return true;
-            if (kind != LobbyKind.None && kind != _lastBlockedLogged)
+            if (!quiet && kind != _lastBlockedLogged)
             {
                 Plugin.Log.LogInfo($"party share blocked: {kind}");
                 _lastBlockedLogged = kind;

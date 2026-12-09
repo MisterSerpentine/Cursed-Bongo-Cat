@@ -6,13 +6,15 @@ using UnityEngine;
 
 namespace CursedBongo
 {
-    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "2.1.0")]
+    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "2.2.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource Log;
         public static ConfigEntry<KeyCode> Hotkey;
         public static ConfigEntry<int> ChaosLevel;
         public static ConfigEntry<bool> ShareWithParty;
+        public static ConfigEntry<bool> FriendEffects;
+        public static ConfigEntry<bool> AutoOpenChests;
         public static ConfigEntry<bool> Takeover;
         public static ConfigEntry<MultiMonitorMode> MultiMonitor;
         public static ConfigEntry<bool> RealWorldTricks;
@@ -28,7 +30,11 @@ namespace CursedBongo
             Hotkey = Config.Bind("General", "Hotkey", KeyCode.F9, "Starts (or aborts) the nuclear Possession. F1-F12 or A-Z.");
             ChaosLevel = Config.Bind("General", "ChaosLevel", 3,
                 new ConfigDescription("Always-on chaos. 0 = off (F9 still works), 1 = mild, 2 = spicy, 3 = unhinged.", new AcceptableValueRange<int>(0, 3)));
-            ShareWithParty = Config.Bind("General", "ShareWithParty", true, "Send speech bubbles and pats to your party. Only in Private or FriendsOnly lobbies.");
+            ShareWithParty = Config.Bind("General", "ShareWithParty", true, "Send speech bubbles, pats, emotes and possession cues to your lobby.");
+            FriendEffects = Config.Bind("General", "FriendEffects", true,
+                "Show what friends who also have the mod are doing: their possessed cat shakes and spins on your screen, and their KABOOM can briefly haunt your cat. Never moves your mouse or windows.");
+            AutoOpenChests = Config.Bind("General", "AutoOpenChests", false,
+                "Open the cosmetic and emote chests as soon as they are ready, spending pets like a click would. Off by default: automating chests may break the game's rules.");
 
             Takeover = Config.Bind("Takeover", "Takeover", true, "The cat acts on its own: escapes, hops, fakes, real tricks. Off = v1 behaviour.");
             MultiMonitor = Config.Bind("Takeover", "MultiMonitor", MultiMonitorMode.Auto,

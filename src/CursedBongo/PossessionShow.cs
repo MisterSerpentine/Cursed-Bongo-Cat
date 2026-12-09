@@ -114,7 +114,7 @@ namespace CursedBongo
             switch (act)
             {
                 case Act.Ramp:
-                    if (entered) { PartyShare.Say(_r, "uh oh"); _fx.Punch(0.8f); Sfx.Play(SoundSynth.Riser, 1f, 0f); }
+                    if (entered) { PartyShare.Say(_r, "uh oh"); PartyShare.Cue(ModCue.Possessed); _fx.Punch(0.8f); Sfx.Play(SoundSynth.Riser, 1f, 0f); }
                     _fx.SetBobSpeed(1f + 5f * p);
                     _fx.Tint(Color.Lerp(Color.white, new Color(1f, 0.25f, 0.25f), 0.5f + 0.5f * (float)Math.Sin(_t * (4f + 10f * p))));
                     if (Every(ref _nextTap, 0.3f - 0.2f * p)) { _fx.SelfTap(); _fx.Shake(4f + 12f * p, 0.1f); }
@@ -123,7 +123,7 @@ namespace CursedBongo
                     break;
 
                 case Act.Frenzy:
-                    if (entered) { PartyShare.Say(_r, "I FEEL FUNNY"); _fx.Spin(1f, 3); Sfx.Play(SoundSynth.Boing, 1f, 0f); Sfx.Loop(SoundSynth.Drone); }
+                    if (entered) { PartyShare.Say(_r, "I FEEL FUNNY"); PartyShare.Cue(ModCue.Frenzy); _fx.Spin(1f, 3); Sfx.Play(SoundSynth.Boing, 1f, 0f); Sfx.Loop(SoundSynth.Drone); }
                     _fx.Tint(CursedFx.Rainbow(_t * 2f));
                     if (Every(ref _nextMutate, 2f)) Mutate(_mutateIndex++, home);
                     if (Every(ref _nextTap, 0.08f)) _fx.SelfTap();
@@ -139,6 +139,7 @@ namespace CursedBongo
                         _fx.SetTilt(root, 0f);
                         _velocity = new Vector3(Random.value < 0.5f ? -520f : 520f, 430f, 0f);
                         PartyShare.Say(_r, "WE ARE LEGION");
+                        PartyShare.Cue(ModCue.Swarm);
                         Sfx.Play(SoundSynth.Laugh, 1f, 0f);
                     }
                     _fx.Tint(CursedFx.Rainbow(_t));
@@ -165,6 +166,8 @@ namespace CursedBongo
                         root.DOMove(centre, 2f).SetEase(Ease.InOutSine);
                         root.DOScale(home * grow, 6f).SetEase(Ease.InOutSine);
                         PartyShare.Say(_r, "I AM BECOME BONGO");
+                        PartyShare.Cue(ModCue.Climax);
+                        PartyShare.ShowOffEmote(_r);
                         Sfx.Play(SoundSynth.Riser, 1f, 0f);
                         PartyShare.PatEveryone();
                     }
@@ -224,6 +227,8 @@ namespace CursedBongo
                         _boomed = true;
                         Sfx.Play(SoundSynth.Boom, 1f, 0f);
                         PartyShare.Say(_r, "KABOOM");
+                        PartyShare.Cue(ModCue.Boom);
+                        PartyShare.ShowOffEmote(_r);
                         PartyShare.PatEveryone();
                         for (int i = 0; i < 60; i++) _fx.Rocket(root.position);
                         _fx.Hearts(20, root.position);
@@ -250,6 +255,7 @@ namespace CursedBongo
                         root.DOLocalMove(_g.HomeLocalPos, 1.5f).SetEase(Ease.InOutSine);
                         root.DOScale(home, 1.5f).SetEase(Ease.InOutSine);
                         _fx.SetBobSpeed(1f);
+                        PartyShare.Cue(ModCue.Calm);
                     }
                     if (!_saidWhat && _t >= 112f) { _saidWhat = true; PartyShare.Say(_r, "what?"); }
                     if (!_saidAnyway && _t >= 115.5f) { _saidAnyway = true; PartyShare.Say(_r, "anyway"); }

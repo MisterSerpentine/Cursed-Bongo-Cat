@@ -92,6 +92,7 @@ namespace CursedBongo
             {
                 _nextScream = _now + 3f;
                 PartyShare.Say(_r, Lines.Rage.Next());
+                PartyShare.Cue(ModCue.Rage);
             }
         }
 

@@ -47,9 +47,8 @@ public class ShareGateTests
 {
     [Theory]
     [InlineData(true, LobbyKind.Private, true)] [InlineData(true, LobbyKind.FriendsOnly, true)]
-    [InlineData(true, LobbyKind.Public, false)] [InlineData(true, LobbyKind.Invisible, false)]
-    [InlineData(true, LobbyKind.None, false)] [InlineData(false, LobbyKind.Private, false)]
-    public void CanShare_OnlyPrivateOrFriends(bool on, LobbyKind k, bool expected) =>
+    [InlineData(false, LobbyKind.Private, false)]
+    public void CanShare_FollowsSetting(bool on, LobbyKind k, bool expected) =>
         Assert.Equal(expected, new ShareGate(3).CanShare(on, k));
 
     [Fact]

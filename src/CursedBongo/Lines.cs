@@ -33,6 +33,11 @@ namespace CursedBongo
 
         public static readonly LinePool Caught = new LinePool(new[] { "!", "oh shit", "i wasn't doing anything", "ACK", "nothing to see here" }, Rng);
         public static readonly LinePool Fart = new LinePool(new[] { "pfffrrrrrrt", "oops", "it wasn't me", "brrrrap", "excuse me" }, Rng);
+        public static readonly LinePool Haunted = new LinePool(new[]
+        {
+            "something touched me", "did u feel that", "ur friend's cat is cursed", "it's spreading",
+            "i caught the bongos", "who sneezed on me", "that wasn't me. or was it", "ew ew ew",
+        }, Rng);
         public static readonly LinePool Scream = new LinePool(new[]
         {
             "AAAAAAAAAAAAAAAAA", "I AM BECOME BONGO", "THE BONGOS DEMAND BLOOD", "WITNESS ME",
