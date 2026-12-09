@@ -44,6 +44,13 @@ namespace CursedBongo
             }
             catch (System.Exception e) { Log.LogError($"harmony: patch failed, the cat may get pulled back on-screen: {e}"); }
 
+            try
+            {
+                DiscordLobbyPatch.Apply(new Harmony("com.cursedbongo.mod"));
+                Log.LogInfo("harmony: patched Discord lobby handlers");
+            }
+            catch (System.Exception e) { Log.LogError($"harmony: Discord lobby patch failed, creating/joining lobbies may not work: {e}"); }
+
             var go = new GameObject("CursedBongoRunner");
             DontDestroyOnLoad(go);
             go.hideFlags = HideFlags.HideAndDontSave;
