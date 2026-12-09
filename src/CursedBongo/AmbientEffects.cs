@@ -111,6 +111,13 @@ namespace CursedBongo
             go.name = "CursedTwin";
             go.transform.position = p;
             go.transform.localScale = l.G.HomeScale;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                if (t.name == "CursedAmbient") // a plain copy: none of the drift or ghost pose
+                {
+                    t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
+                    var cg = t.GetComponent<CanvasGroup>();
+                    if (cg) Object.Destroy(cg);
+                }
             _twin = go.transform;
             _hover = 0f;
         }

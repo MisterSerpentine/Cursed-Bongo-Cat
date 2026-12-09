@@ -82,14 +82,38 @@ namespace CursedBongo
         public AmbientLayer(GameRefs r, CatStateGuard g, DesktopLayer desk, Fakes fakes, MonoBehaviour host, Func<bool> busy, Func<bool> blocked)
         {
             R = r; G = g; Desk = desk; Fakes = fakes; Host = host; Busy = busy; Blocked = blocked;
-            _visuals = r.Cat ? AccessTools.Field(typeof(BongoCat.Cat), "_visuals")?.GetValue(r.Cat) as Transform : null;
+            var visualsHost = r.Cat ? AccessTools.Field(typeof(BongoCat.Cat), "_visuals")?.GetValue(r.Cat) as Transform : null;
+            try { _visuals = MakeLayer(visualsHost); }
+            catch (Exception e) { Plugin.Log.LogWarning($"ambient: couldn't add the ambient layer, posing the visuals directly: {e.Message}"); _visuals = visualsHost; }
             if (_visuals)
             {
                 _basePos = _visuals.localPosition; _baseRot = _visuals.localRotation; _baseScale = _visuals.localScale;
-                _visualsShared = _visuals == r.CatRoot || _visuals == r.RotTransform;
+                // Only true if the layer couldn't be added and the game's own transforms are being posed.
+                _visualsShared = _visuals == visualsHost;
             }
-            Plugin.Log.LogInfo($"ambient: visuals={(_visuals ? _visuals.name : "missing")} shared={_visualsShared}");
+            Plugin.Log.LogInfo($"ambient: layer={(_visuals ? _visuals.name : "missing")} under {(visualsHost ? visualsHost.name : "nothing")} shared={_visualsShared}");
             LoadDropIns();
+        }
+
+        /// <summary>
+        /// Our own transform layer: a full-size child of the cat's visuals that adopts all of their children, so the
+        /// pose never writes a transform the game (flip, bobbing, rotation) or an event also writes.
+        /// </summary>
+        private static Transform MakeLayer(Transform host)
+        {
+            if (!host) return null;
+            var go = new GameObject("CursedAmbient", typeof(RectTransform));
+            go.layer = host.gameObject.layer;
+            var layer = (RectTransform)go.transform;
+            var children = new List<Transform>();
+            for (int i = 0; i < host.childCount; i++) children.Add(host.GetChild(i));
+            layer.SetParent(host, false);
+            layer.anchorMin = Vector2.zero; layer.anchorMax = Vector2.one;
+            layer.sizeDelta = Vector2.zero; layer.anchoredPosition = Vector2.zero;
+            if (host is RectTransform hr) layer.pivot = hr.pivot;
+            layer.localRotation = Quaternion.identity; layer.localScale = Vector3.one;
+            foreach (var c in children) c.SetParent(layer, false); // same rect as before, so same layout
+            return layer;
         }
 
         public IEnumerable<string> Running { get { foreach (var a in _running) yield return a.Name; } }
@@ -215,6 +239,10 @@ namespace CursedBongo
             _flashing = true;
             GameObject overlay = null;
             var render = BongoCat.OnDemandRenderHelper.Instance;
+            // Ask for rendering a frame ahead, so the frame with the overlay is really drawn even when the game idles.
+            bool held = render != null;
+            render?.ResumeRendering();
+            yield return null;
             try
             {
                 var body = R.BodyImage.rectTransform;
@@ -225,13 +253,12 @@ namespace CursedBongo
                 var root = Fakes.Panel(center, size, new Color(0, 0, 0, 0));
                 overlay = root.gameObject;
                 Draw(variant, root, size);
-                render?.ResumeRendering();
             }
             catch (Exception e) { Plugin.Log.LogWarning($"ambient: subliminal failed: {e.Message}"); }
             yield return new WaitForEndOfFrame(); // the one frame it's drawn in
             if (overlay) Object.Destroy(overlay);
             yield return null;                   // and one clean frame after
-            render?.TryPauseRendering();
+            if (held) render.TryPauseRendering();
             _flashing = false;
             Plugin.Log.LogInfo($"ambient: subliminal {VariantName(variant)}");
         }
