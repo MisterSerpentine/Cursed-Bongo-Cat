@@ -55,8 +55,24 @@ Cursed settings tab, or "Bongo Cat" in the Windows volume mixer. To replace one,
 climax are sent to the party, so friends without the mod see some of it. Friends who **also** have the mod
 see more: their copy of your cat shakes, spins and makes the noises as your possession plays out, and your
 KABOOM briefly haunts their cat. That runs over a channel the game itself ignores. Received effects only
-ever touch the cats on screen: never the mouse, windows, events or items, and they're rate-limited.
+ever touch the cats on screen: never the mouse, windows or items, and they're rate-limited.
 Turn them off with `FriendEffects`.
+
+**Friend triggers (3.0):** friends with the mod can make your cat do a trick. Only tricks that stay on your
+cat and inside the game, never your mouse, windows, Notepad or desktop, and at most one per friend every 15
+seconds. They wait while F10 is active or a fullscreen game is in front. Your chaos level doesn't limit
+them; turn them off with **Friend triggers** in the Cursed tab (`FriendTriggers`).
+
+**Chaos levels (3.0):**
+
+| Level | | |
+|---|---|---|
+| 0 | off | only F9 |
+| 1 | mild | small cat-only tricks, nothing touches your desktop |
+| 2 | spicy | up to the bold tricks |
+| 3 | unhinged | the default: everything, escalating over time (the 2.x behaviour) |
+| 4 | feral | faster, and the bold tricks from the start |
+| 5 | possessed | fastest, the biggest tricks from the start, rare events five times as often |
 
 **Auto-open chests** (off by default): opens the cosmetic and emote chests once they're ready, spending
 pets exactly like a click. Automating chests may break the game's rules, so it's opt-in, at your own risk.
@@ -87,9 +103,10 @@ are picked by clicking the row and pressing a key. Changes save immediately; no 
 | Setting | Default | |
 |---|---|---|
 | `Hotkey` | `F9` | F1–F12 or A–Z |
-| `ChaosLevel` | `3` | 0 off (F9 still works), 1 mild, 2 spicy, 3 unhinged. Read live, no restart |
+| `ChaosLevel` | `3` | 0 off (F9 still works), 1 mild, 2 spicy, 3 unhinged, 4 feral, 5 possessed. Read live, no restart |
 | `ShareWithParty` | `true` | send lines, pats, emotes and possession cues to the lobby |
 | `FriendEffects` | `true` | show modded friends' possessions on their cat, let their KABOOM haunt yours |
+| `FriendTriggers` | `true` | let modded friends trigger cat tricks on your cat (never mouse, windows or desktop) |
 | `AutoOpenChests` | `false` | open ready chests automatically (spends pets) |
 | `Takeover` | `true` | the cat acts on its own (false = 1.x behaviour) |
 | `MultiMonitor` | `Auto` | `Auto` live across all monitors (falls back to hopping), `EventsOnly` only leave the home monitor during tricks, `HopOnly`, `Off` |
@@ -140,6 +157,11 @@ pwsh -File scripts/package.ps1 -Version 2.2.0          # -> dist\CursedBongo-2.2
 
 The build finds Bongo Cat in any of your Steam libraries. If it can't (or you have a copy elsewhere), add
 `-p:GameDir="X:\path\to\BongoCat"` (or `-GameDir` for `package.ps1`).
+
+**Dev build (for the mod's owner):** `pwsh -File scripts/package.ps1 -DevMenu` builds a DLL with the
+developer menu into your own game folder (no zip). Type the code in-game to open it. Running `package.ps1`
+without `-DevMenu` later replaces your dev DLL with the release one, so re-run `-DevMenu` afterwards. The
+release zip never contains the menu: `package.ps1` refuses to package a DLL that has it.
 
 It compiles against the game's own stripped Unity DLLs, so anything Unity stripped (e.g. `Mathf.PI`,
 `DOMoveX`, `RectTransform.offsetMin`'s setter) is a compile error, not a crash.
