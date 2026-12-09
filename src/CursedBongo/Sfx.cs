@@ -52,7 +52,7 @@ namespace CursedBongo
                 _soundsDir = Path.Combine(Path.GetDirectoryName(typeof(Sfx).Assembly.Location) ?? "", "sounds");
                 ApplyVolume();
                 Plugin.Volume.SettingChanged += (_, __) => ApplyVolume();
-                Plugin.Sounds.SettingChanged += (_, __) => { if (!Plugin.Sounds.Value) Mix.StopAll(); _loopName = null; ApplyVolume(); };
+                Plugin.Sounds.SettingChanged += (_, __) => { if (!Plugin.Sounds.Value) { Speech.Cancel(); Mix.StopAll(); } _loopName = null; ApplyVolume(); };
                 var wave = new WaveOut(Mix);
                 if (!wave.Start()) { _broken = true; return; }
                 _out = wave;
@@ -64,6 +64,7 @@ namespace CursedBongo
 
         public static void Shutdown()
         {
+            try { Speech.Shutdown(); } catch { }
             try { _out?.Dispose(); } catch { }
             _out = null;
         }
@@ -82,7 +83,10 @@ namespace CursedBongo
         /// <summary>Gibberish voice for a speech bubble.</summary>
         public static void Speak(string text)
         {
-            if (!On || !Plugin.Babble.Value || string.IsNullOrEmpty(text)) return;
+            if (!On || string.IsNullOrEmpty(text)) return;
+            var kind = VoiceRules.Choose(Plugin.Voice.Value, Rng.NextDouble(), Speech.Available);
+            if (kind == VoiceKind.None) return;
+            if (kind == VoiceKind.Speech && SpeechText.Clean(text) != null) { Speech.Say(text); return; }
             var voice = SoundSynth.VoiceFor(text);
             if (voice == SoundSynth.Voice.Shout && Rng.NextDouble() < 0.35) { Play(SoundSynth.Scream, 0.8f, 1f); return; }
             if (Rng.NextDouble() < 0.05) voice = SoundSynth.Voice.Demon; // sometimes something else answers
@@ -114,8 +118,16 @@ namespace CursedBongo
             _loopName = null;
         }
 
+        /// <summary>Plays already-made samples (the speech voice). Safe from any thread.</summary>
+        internal static void PlayRaw(float[] samples, float gain)
+        {
+            if (!On || samples == null) return;
+            Mix.Play(samples, gain);
+        }
+
         public static void StopAll()
         {
+            Speech.Cancel();
             Mix.StopAll();
             _loopName = null;
         }

@@ -328,6 +328,13 @@ namespace CursedBongo
             Button("+", () => Plugin.Volume.Value = Mathf.Clamp01(Plugin.Volume.Value + 0.1f));
             Button("stop all", Sfx.StopAll);
             EndRow();
+            var modes = (VoiceMode[])Enum.GetValues(typeof(VoiceMode));
+            Label($"voice: {Plugin.Voice.Value}   speech engine: {Speech.Status}{(Speech.Available ? "" : " (unavailable)")}");
+            Choice(Array.ConvertAll(modes, m => m.ToString()), Array.IndexOf(modes, Plugin.Voice.Value), i => Plugin.Voice.Value = modes[i]);
+            BeginRow();
+            Button("speak a line", () => Speech.Say(Lines.Generic.Next()));
+            Button("speak a scream", () => Speech.Say(Lines.Scream.Next()));
+            EndRow();
             Choice(SoundSynth.All, -1, i => Sfx.Play(SoundSynth.All[i], 1f, 0f), 4);
         }
 

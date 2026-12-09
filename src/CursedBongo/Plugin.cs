@@ -32,6 +32,7 @@ namespace CursedBongo
         public static ConfigEntry<bool> Sounds;
         public static ConfigEntry<float> Volume;
         public static ConfigEntry<bool> Babble;
+        public static ConfigEntry<VoiceMode> Voice;
 
         private void Awake()
         {
@@ -56,7 +57,11 @@ namespace CursedBongo
             PanicKey = Config.Bind("Takeover", "PanicKey", KeyCode.F10, "Stops the current event and pauses the cat for 10 minutes. F1-F12 or A-Z.");
             Sounds = Config.Bind("Sound", "Sounds", true, "The cat makes (synthesized) noises. Local only, never sent to the party.");
             Volume = Config.Bind("Sound", "Volume", 0.6f, new ConfigDescription("Volume of the cat's noises.", new AcceptableValueRange<float>(0f, 1f)));
-            Babble = Config.Bind("Sound", "Babble", true, "Gibberish voice whenever the cat talks.");
+            Babble = Config.Bind("Sound", "Babble", true, "Old setting, replaced by Voice. Leave it on.");
+            Voice = Config.Bind("Sound", "Voice", VoiceMode.Mixed,
+                "How the cat sounds when it talks. Babble = gibberish, Speech = the Windows voice reads its lines, Mixed = about 1 in 4 lines spoken, Off = silent. Local only.");
+            var (voiceMode, babble) = VoiceRules.Migrate(Babble.Value, Voice.Value);
+            Voice.Value = voiceMode; Babble.Value = babble;
             DebugEvent = Config.Bind("Takeover", "DebugEvent", "", "Testing: force this event name every ~5 s. Leave empty.");
 
             try

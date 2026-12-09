@@ -103,7 +103,8 @@ namespace CursedBongo
             Slider(SliderRow("Volume", 0, 1, false,
                 () => Plugin.Volume.Value, v => Plugin.Volume.Value = v,
                 v => $"Volume: {Mathf.RoundToInt(v * 100)}%"), onRelease: () => Sfx.Play(Core.SoundSynth.Pop, 1f, 0f));
-            Toggle("Talking noises", "Gibberish voice whenever the cat talks.", Plugin.Babble);
+            Cycle("Voice", Plugin.Voice, v =>
+                v == VoiceMode.Babble ? "gibberish" : v == VoiceMode.Speech ? "windows voice" : v == VoiceMode.Mixed ? "mixed" : "off");
             Hotkey("Possession key", Plugin.Hotkey);
             Hotkey("Panic key", Plugin.PanicKey);
             Button("Play a cursed sound", () => Sfx.PlayRandom());
