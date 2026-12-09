@@ -56,6 +56,34 @@ namespace CursedBongo
             "fine.", "coward", "ok ok jeez", "i'll be back", "ur no fun", "remember this",
         }, Rng);
 
+        /// <summary>"title|body" pairs for fake Windows notifications.</summary>
+        public static readonly LinePool Toasts = new LinePool(new[]
+        {
+            "Bongo Cat|Your cat has been running for too long. Please feed it.",
+            "Windows Security|Threat found: cat.exe. Action: none. It's too powerful.",
+            "Battery|Your cat is low on battery. Plug it into the wall (don't).",
+            "Bongo Cat|You have 69 unread meows.",
+            "Microsoft Teams|Bongo Cat is typing...",
+            "Storage|Your disk is full of cat hair. Free up space?",
+            "Bongo Cat|Your PC needs to restart to install more cat.",
+            "Focus assist|The cat is watching. Focus assist turned off.",
+            "Calendar|In 5 minutes: get pooped on",
+            "Bluetooth|A device named 'ur mom' wants to pair.",
+            "Bongo Cat|I licked the USB port. It tasted like 2009.",
+            "Windows Update|Cat 2.0 is ready. You can't say no.",
+            "Mail|New message from: the cat. Subject: ur fired",
+            "Bongo Cat|Achievement unlocked: touched keyboard",
+            "Defender|Quarantined 3 files: homework.docx, homework2.docx, will.txt",
+            "Spotify|Now playing: 10 hours of bongo",
+        }, Rng);
+
+        /// <summary>What the cat yells when it snaps out of "Not Responding".</summary>
+        public static readonly LinePool NotResponding = new LinePool(new[]
+        {
+            "I'M BACK", "sorry i blue-screened inside", "where was i", "WHO PAUSED ME", "i saw the void. it was beige",
+            "did u try turning me off and on", "ok i'm responding now", "buffering complete",
+        }, Rng);
+
         /// <summary>"title|body" pairs for the fake error popup.</summary>
         public static readonly LinePool ErrorPopup = new LinePool(new[]
         {

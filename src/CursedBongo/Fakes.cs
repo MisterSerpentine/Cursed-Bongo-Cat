@@ -132,7 +132,7 @@ namespace CursedBongo
             return root;
         }
 
-        /// <summary>A ring of 8 fading dots. The caller spins it (rt.Rotate(0, 0, -360 * dt)).</summary>
+        /// <summary>A ring of 8 fading dots. The caller spins it (rt.localRotation = Quaternion.Euler(0, 0, -300 * t)).</summary>
         public RectTransform Spinner(RectTransform parent, Vector2 at, float radius, Color c)
         {
             var ring = parent ? NewRect("Spinner", parent) : NewRect("Spinner", null);

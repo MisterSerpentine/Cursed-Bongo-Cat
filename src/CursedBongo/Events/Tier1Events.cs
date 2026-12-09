@@ -28,7 +28,67 @@ namespace CursedBongo
             CatEvent.Of("FakeCursor", 1, FakeCursor, cooldown: 120f, remoteSafe: true),
             CatEvent.Of("Peek", 1, Peek, cooldown: 90f, remoteSafe: true),
             CatEvent.Of("Whisper", 1, Whisper, cooldown: 90f, remoteSafe: true),
+            CatEvent.Of("Toasts", 1, Toasts, cooldown: 120f, remoteSafe: true),
+            CatEvent.Of("NotResponding", 1, NotResponding, cooldown: 180f, remoteSafe: true),
         };
+
+        /// <summary>One to three fake Windows notifications slide in bottom-right of the cat's monitor.</summary>
+        private static IEnumerator Toasts(EventContext c)
+        {
+            c.Clickable();
+            var r = c.Desk.MonitorRectUnity(c.Desk.CurrentMonitor);
+            int n = Random.Range(1, 2 + Mathf.Min(2, (int)c.Intensity));
+            var cards = new List<RectTransform>();
+            var off = new Vector3(420f, 0f, 0f);
+            for (int i = 0; i < n; i++)
+            {
+                var parts = Lines.Toasts.Next().Split('|');
+                // Centre of a 360x96 card, 16 px from the right, stacked up from above a ~48 px taskbar.
+                var target = new Vector3(r.xMax - 16f - 180f, r.yMin + 64f + 48f + i * 108f, 0f);
+                var card = c.Fakes.Toast(parts[0], parts[1], target + off);
+                var cc = card;
+                Fakes.OnClick(card, () => { if (cc) { cc.DOKill(); cc.DOMove(target + off, 0.25f).SetEase(Ease.InCubic); } });
+                card.DOMove(target, 0.35f).SetEase(Ease.OutCubic);
+                Sfx.Play(Core.SoundSynth.Ding, 0.7f, 0f);
+                cards.Add(card);
+                yield return new WaitForSeconds(0.8f);
+            }
+            yield return new WaitForSeconds(5f);
+            foreach (var card in cards)
+                if (card) { card.DOKill(); card.DOMove(new Vector3(card.position.x + 420f, card.position.y, 0f), 0.35f).SetEase(Ease.InCubic); }
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        /// <summary>The cat greys out under a "(Not Responding)" caption and ignores taps, then snaps back drumming.</summary>
+        private static IEnumerator NotResponding(EventContext c)
+        {
+            c.Clickable();
+            var at = c.Root.position;
+            float w = c.CatWidth;
+            c.Fx.Tint(new Color(0.78f, 0.78f, 0.78f));
+            c.Fakes.Panel(at, new Vector2(w * 1.1f, w), new Color(1f, 1f, 1f, 0.35f));
+            var caption = c.Fakes.Panel(at + new Vector3(0f, w * 0.65f, 0f), new Vector2(330f, 34f), new Color(1f, 1f, 1f, 0.95f), raycast: true);
+            c.Fakes.Text(caption, "Bongo Cat (Not Responding)", 16f, new Color(0.1f, 0.1f, 0.1f));
+            var spin = c.Fakes.Spinner(null, at + new Vector3(w * 0.6f, 0f, 0f), 18f, new Color(0.2f, 0.45f, 0.9f));
+            bool clicked = false;
+            Fakes.OnClick(caption, () => clicked = true);
+            TapFreezePatch.Frozen = c.R.Cat;
+            c.OnCleanUp.Add(() => TapFreezePatch.Frozen = null);
+            float hang = Random.Range(6f, 10f);
+            for (float t = 0; t < hang && !clicked; t += Time.deltaTime)
+            {
+                if (spin) spin.localRotation = Quaternion.Euler(0f, 0f, -300f * t);
+                yield return null;
+            }
+            TapFreezePatch.Frozen = null;
+            c.Fakes.Clear();
+            c.G.Restore(c.R);
+            Sfx.Play(Core.SoundSynth.Boom, 1f, 0f);
+            c.Fx.Shake(0.4f, 1.2f);
+            c.Say(Lines.NotResponding.Next());
+            for (float t = 0; t < 1.2f; t += 0.04f) { c.Fx.SelfTap(); yield return new WaitForSeconds(0.04f); }
+            yield return new WaitForSeconds(0.6f);
+        }
 
         /// <summary>Dead silent, follows your cursor with its whole body for 10 seconds.</summary>
         private static IEnumerator Stare(EventContext c)

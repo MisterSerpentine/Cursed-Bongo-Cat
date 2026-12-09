@@ -41,6 +41,8 @@ namespace CursedBongo
             { "WindowConga", SoundSynth.Laugh }, { "Melt", SoundSynth.Meow }, { "Shatter", SoundSynth.Glitch },
             { "Flip", SoundSynth.Whoosh }, { "Eaten", SoundSynth.Splat }, { "TheCatLeaves", SoundSynth.Meow },
             { "WrongCat", SoundSynth.Meow }, { "MemoryCallback", SoundSynth.Whisper },
+            { "Toasts", SoundSynth.Ding }, { "NotResponding", SoundSynth.Glitch }, { "FakeUpdate", SoundSynth.Ding },
+            { "Captcha", SoundSynth.Ding }, { "Hacker", SoundSynth.Static },
         };
 
         private static bool On => !_broken && _out != null && Plugin.Sounds.Value && Plugin.Volume.Value > 0.001f;
