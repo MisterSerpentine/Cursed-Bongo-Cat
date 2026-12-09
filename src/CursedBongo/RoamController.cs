@@ -52,7 +52,7 @@ namespace CursedBongo
                 ModeAuto = Plugin.MultiMonitor.Value == MultiMonitorMode.Auto,
                 StretchHealthy = _desk.StretchHealthy,
                 TakeoverOn = Plugin.Takeover.Value,
-                LevelOn = Plugin.ChaosLevel.Value > 0,
+                LevelOn = Plugin.Chaos.Level > 0,
                 Panicked = panicked,
                 Fullscreen = fullscreen,
                 MenuOpen = GameRefs.MenuOpen,

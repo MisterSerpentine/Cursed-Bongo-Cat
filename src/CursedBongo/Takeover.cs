@@ -64,7 +64,7 @@ namespace CursedBongo
         public void Tick(float dt, bool raging)
         {
             _now += dt;
-            if (!Plugin.Takeover.Value || Plugin.ChaosLevel.Value <= 0) { if (Running) AbortCurrent(); return; }
+            if (!Plugin.Takeover.Value || Plugin.Chaos.Level <= 0) { if (Running) AbortCurrent(); return; }
 
             _meter.Tick(dt, _c.Intensity, raging);
             if (_meter.Value > _sessionPeak) _sessionPeak = _meter.Value;
@@ -90,6 +90,15 @@ namespace CursedBongo
             StartNext();
         }
 
+        /// <summary>What this PC and session can do right now (real-world tricks also need a level that allows them).</summary>
+        public Abilities CurrentAbilities() => new Abilities
+        {
+            Monitors = Plugin.MultiMonitor.Value == MultiMonitorMode.Off ? 1 : _c.Desk.Layout.Monitors.Count,
+            StretchOk = _c.Desk.StretchAvailable,
+            RealTricks = Plugin.RealWorldTricks.Value && Plugin.Chaos.RealTricksAllowed,
+            Sessions = _c.Memory.Sessions,
+        };
+
         /// <summary>Dev: run this event next, once.</summary>
         public void ForceNext(string name) { _forceOnce = name; _pausedUntil = 0f; }
 
@@ -110,19 +119,16 @@ namespace CursedBongo
             }
 
             _c.Desk.Refresh();
-            var a = new Abilities
-            {
-                Monitors = Plugin.MultiMonitor.Value == MultiMonitorMode.Off ? 1 : _c.Desk.Layout.Monitors.Count,
-                StretchOk = _c.Desk.StretchAvailable,
-                RealTricks = Plugin.RealWorldTricks.Value,
-                Sessions = _c.Memory.Sessions,
-            };
+            var p = Plugin.Chaos;
+            var a = CurrentAbilities();
             string forced = _forceOnce ?? (string.IsNullOrEmpty(Plugin.DebugEvent.Value) ? null : Plugin.DebugEvent.Value.Trim());
             _forceOnce = null;
 
-            var spec = _director.Pick(_now, _meter.Tier, a, forced);
+            // The level's tier floor only changes what the director may pick: the meter (and the peak the cat
+            // remembers for next session) stays its own value.
+            var spec = _director.Pick(_now, p.EffectiveTier(_meter.Tier), a, forced, p.RareScale);
             bool debugging = !string.IsNullOrEmpty(Plugin.DebugEvent.Value);
-            _nextEvent = _now + (debugging ? 5f : _director.NextGap(_meter.Value, _c.Intensity));
+            _nextEvent = _now + (debugging ? 5f : _director.NextGap(_meter.Value, _c.Intensity) * p.GapScale);
             if (spec == null || !_byName.TryGetValue(spec.Name, out var ev)) return;
 
             _director.Record(spec, _now);

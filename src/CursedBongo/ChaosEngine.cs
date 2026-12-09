@@ -10,7 +10,7 @@ namespace CursedBongo
 {
     /// <summary>
     /// Always-on reactions: every keypress mutates the cat, fast typing enrages it, idling makes it stalk
-    /// the cursor, and it chatters. The bigger events are the Takeover's job. ChaosLevel (0-3) scales everything.
+    /// the cursor, and it chatters. The bigger events are the Takeover's job. The chaos level (Plugin.Chaos) scales everything.
     /// </summary>
     public class ChaosEngine
     {
@@ -58,10 +58,10 @@ namespace CursedBongo
             _r.Cat.OnTap.AddListener(OnTap);
         }
 
-        private static int Level => Mathf.Clamp(Plugin.ChaosLevel.Value, 0, 3);
+        private static int Level => Plugin.Chaos.Level;
 
-        /// <summary>1 at level 1, 2 at level 2, 3.5 at level 3.</summary>
-        private static float Intensity => Level == 3 ? 3.5f : Level;
+        /// <summary>0, 1, 2, 3.5, 5, 7 for levels 0 to 5.</summary>
+        private static float Intensity => Plugin.Chaos.Intensity;
 
         private bool Mutating => Busy();
 

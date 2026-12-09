@@ -24,11 +24,8 @@ namespace CursedBongo
         /// <summary>Extra undo steps an event registers; CleanUp runs and clears them.</summary>
         public readonly List<Action> OnCleanUp = new List<Action>();
 
-        /// <summary>1 at level 1, 2 at level 2, 3.5 at level 3.</summary>
-        public float Intensity
-        {
-            get { int l = Mathf.Clamp(Plugin.ChaosLevel.Value, 0, 3); return l == 3 ? 3.5f : Mathf.Max(1, l); }
-        }
+        /// <summary>The chaos level's intensity, at least 1 (events can run at level 0 when forced).</summary>
+        public float Intensity => Mathf.Max(1f, Plugin.Chaos.Intensity);
 
         public Transform Root => Fx.Root;
 

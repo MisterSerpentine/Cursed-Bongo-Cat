@@ -1,6 +1,7 @@
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using CursedBongo.Core;
 using HarmonyLib;
 using UnityEngine;
 
@@ -12,6 +13,12 @@ namespace CursedBongo
         public static ManualLogSource Log;
         public static ConfigEntry<KeyCode> Hotkey;
         public static ConfigEntry<int> ChaosLevel;
+
+        /// <summary>Dev menu only: a chaos level for this session that ignores the config (-1 = use the config).</summary>
+        public static int DevLevelOverride = -1;
+
+        /// <summary>The chaos level in effect right now. Everything reads the level through this.</summary>
+        public static ChaosProfile Chaos => ChaosProfile.For(DevLevelOverride >= 0 ? DevLevelOverride : ChaosLevel.Value);
         public static ConfigEntry<bool> ShareWithParty;
         public static ConfigEntry<bool> FriendEffects;
         public static ConfigEntry<bool> AutoOpenChests;
@@ -29,7 +36,8 @@ namespace CursedBongo
             Log = Logger;
             Hotkey = Config.Bind("General", "Hotkey", KeyCode.F9, "Starts (or aborts) the nuclear Possession. F1-F12 or A-Z.");
             ChaosLevel = Config.Bind("General", "ChaosLevel", 3,
-                new ConfigDescription("Always-on chaos. 0 = off (F9 still works), 1 = mild, 2 = spicy, 3 = unhinged.", new AcceptableValueRange<int>(0, 3)));
+                new ConfigDescription("Always-on chaos. 0 = off (F9 still works), 1 = mild, 2 = spicy, 3 = unhinged, 4 = feral, 5 = possessed.",
+                    new AcceptableValueRange<int>(0, ChaosProfile.MaxLevel)));
             ShareWithParty = Config.Bind("General", "ShareWithParty", true, "Send speech bubbles, pats, emotes and possession cues to your lobby.");
             FriendEffects = Config.Bind("General", "FriendEffects", true,
                 "Show what friends who also have the mod are doing: their possessed cat shakes and spins on your screen, and their KABOOM can briefly haunt your cat. Never moves your mouse or windows.");

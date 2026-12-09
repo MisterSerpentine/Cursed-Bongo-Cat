@@ -1,3 +1,4 @@
+using CursedBongo.Core;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -18,7 +19,6 @@ namespace CursedBongo
     /// </summary>
     public sealed class ModSettingsMenu
     {
-        private static readonly string[] ChaosNames = { "off", "mild", "spicy", "unhinged" };
 
         private readonly List<Action> _refreshers = new List<Action>();
         private GameObject _holder;
@@ -88,9 +88,9 @@ namespace CursedBongo
             });
             _page = page.transform;
 
-            Slider(SliderRow("Chaos level", 0, 3, true,
+            Slider(SliderRow("Chaos level", 0, ChaosProfile.MaxLevel, true,
                 () => Plugin.ChaosLevel.Value, v => Plugin.ChaosLevel.Value = (int)v,
-                v => $"Chaos level: {(int)v} ({ChaosNames[Mathf.Clamp((int)v, 0, 3)]})"));
+                v => $"Chaos level: {(int)v} ({ChaosProfile.For((int)v).Name.ToLowerInvariant()})"));
             Toggle("Takeover", "The cat acts on its own: escapes, hops, fakes, screen events.", Plugin.Takeover);
             Toggle("Real-world tricks", "Moves your mouse, shoves windows (puts them back) and writes Notepad letters.", Plugin.RealWorldTricks);
             Cycle("Multi-monitor", Plugin.MultiMonitor, m =>
