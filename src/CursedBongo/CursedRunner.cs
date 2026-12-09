@@ -81,7 +81,7 @@ namespace CursedBongo
         private void Build()
         {
             _guard.CaptureHome(_refs);
-            Sfx.Init(gameObject);
+            Sfx.Init();
             var fx = new CursedFx(_refs, _guard);
             _desk = new DesktopLayer(this);
             _show = new PossessionShow(_refs, _guard, fx, this, _desk);
@@ -109,6 +109,7 @@ namespace CursedBongo
             else if (cmd == "nuclear") ToggleNuclear();
             else if (cmd == "dumpui") DevUiDump.Dump();
             else if (cmd == "shot") StartCoroutine(DevUiDump.Shot());
+            else if (cmd == "audioprobe") DevUiDump.AudioProbe();
             else if (cmd.StartsWith("scroll ")) DevUiDump.Scroll(float.Parse(cmd.Substring(7).Trim(), System.Globalization.CultureInfo.InvariantCulture));
             else if (cmd.StartsWith("click ")) DevUiDump.Click(cmd.Substring(6).Trim());
             else if (cmd.StartsWith("settings ")) DevUiDump.OpenSettingsTab(int.Parse(cmd.Substring(9).Trim()));
@@ -127,6 +128,7 @@ namespace CursedBongo
         private void OnApplicationQuit()
         {
             try { Sfx.StopAll(); _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
+            Sfx.Shutdown();
         }
     }
 }

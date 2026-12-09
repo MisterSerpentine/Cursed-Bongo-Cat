@@ -59,6 +59,21 @@ namespace CursedBongo
             Plugin.Log.LogWarning($"dbg: no row {row}");
         }
 
+        public static void AudioProbe()
+        {
+            var sb = new StringBuilder("audio probe:\n");
+            try { sb.AppendLine($"  outputSampleRate={AudioSettings.outputSampleRate}"); } catch (System.Exception e) { sb.AppendLine("  outputSampleRate threw " + e.Message); }
+            var sources = Object.FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            sb.AppendLine($"  AudioSources in scene: {sources.Length}");
+            foreach (var s in sources) sb.AppendLine($"    {Path(s.transform)} clip={(s.clip ? s.clip.name : "-")}");
+            sb.AppendLine($"  BongoAudioSettings.Instance={(BongoAudioSettings.Instance ? Path(BongoAudioSettings.Instance.transform) : "null")}");
+            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                sb.AppendLine($"  camera {Path(cam.transform)}: {string.Join(",", cam.GetComponents<Component>().Select(c => c ? c.GetType().Name : "<null/stripped>"))}");
+            var any = Object.FindObjectsByType<Behaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None).Where(b => b && b.GetType().Name.Contains("Listener"));
+            sb.AppendLine($"  listener-ish behaviours: {string.Join(",", any.Select(b => Path(b.transform) + ":" + b.GetType().Name))}");
+            Plugin.Log.LogInfo(sb.ToString());
+        }
+
         public static void OpenSettingsTab(int index)
         {
             var view = Object.FindObjectsByType<Tabs>(FindObjectsInactive.Include, FindObjectsSortMode.None)

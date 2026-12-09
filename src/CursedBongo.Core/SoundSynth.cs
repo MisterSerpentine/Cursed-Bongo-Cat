@@ -11,6 +11,9 @@ namespace CursedBongo.Core
     {
         public const int Rate = 22050;
 
+        /// <summary>Loudness every sound is mastered to: -24 dBFS RMS, about a Windows notification sound.</summary>
+        public const float TargetRms = 0.063f;
+
         public const string Fart = "fart", Scream = "scream", Boing = "boing", Boo = "boo", Heartbeat = "heartbeat",
             Drone = "drone", Glitch = "glitch", Rocket = "rocket", Pop = "pop", Boom = "boom", Laugh = "laugh",
             Meow = "meow", Ding = "ding", Static = "static", Splat = "splat", Creak = "creak", Whoosh = "whoosh",
@@ -228,7 +231,7 @@ namespace CursedBongo.Core
                 lp += (v - lp) * cut;
                 b.Add(i, lp * 0.6f);
             }
-            return b.Done(normalize: false);
+            return b.Done(loop: true);
         }
 
         private static float[] MakeGlitch(Random rng)
@@ -483,22 +486,29 @@ namespace CursedBongo.Core
             public Buf(float seconds) { _s = new float[Math.Max(1, (int)(seconds * Rate))]; }
             public void Add(int i, float v) { if (i >= 0 && i < _s.Length) _s[i] += v; }
 
-            /// <summary>Peak-normalizes to 0.9 and adds tiny fades so nothing clicks.</summary>
-            public float[] Done(bool normalize = true)
+            /// <summary>
+            /// Loudness-normalizes to <see cref="TargetRms"/> (desktop-sound level, not full scale: these play over
+            /// whatever you're doing), never letting a peak pass 0.9. Adds tiny fades so nothing clicks, except on
+            /// loops, which must join seamlessly.
+            /// </summary>
+            public float[] Done(bool loop = false)
             {
+                double sumSq = 0;
                 float peak = 0f;
                 for (int i = 0; i < _s.Length; i++)
                 {
                     if (float.IsNaN(_s[i]) || float.IsInfinity(_s[i])) _s[i] = 0f;
                     peak = Math.Max(peak, Math.Abs(_s[i]));
+                    sumSq += (double)_s[i] * _s[i];
                 }
-                float g = normalize && peak > 1e-4f ? 0.9f / peak : peak > 1f ? 1f / peak : 1f;
-                int fade = Math.Min(64, _s.Length / 2);
+                float rms = (float)Math.Sqrt(sumSq / _s.Length);
+                float g = rms > 1e-5f ? Math.Min(TargetRms / rms, 0.9f / peak) : 1f;
+                int fade = loop ? 0 : Math.Min(64, _s.Length / 2);
                 for (int i = 0; i < _s.Length; i++)
                 {
                     float e = 1f;
-                    if (normalize && i < fade) e = i / (float)fade;
-                    if (normalize && i >= _s.Length - fade) e = (_s.Length - 1 - i) / (float)fade;
+                    if (i < fade) e = i / (float)fade;
+                    if (i >= _s.Length - fade) e = (_s.Length - 1 - i) / (float)fade;
                     _s[i] *= g * e;
                 }
                 return _s;

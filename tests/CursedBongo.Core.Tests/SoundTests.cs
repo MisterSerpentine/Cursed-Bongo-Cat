@@ -84,3 +84,24 @@ public class WavReaderTests
         Assert.False(WavReader.TryRead(truncated, out _, out _));
     }
 }
+
+public class LoudnessTests
+{
+    private static double RmsDb(float[] s) => 20 * Math.Log10(Math.Sqrt(s.Sum(v => (double)v * v) / s.Length));
+
+    [Theory]
+    [MemberData(nameof(SoundSynthTests.Names), MemberType = typeof(SoundSynthTests))]
+    public void EverySound_IsMasteredAtAComfortableLevel(string name)
+    {
+        // Desktop-sound loudness (about -24 dBFS RMS), not full-scale: these play over whatever you're doing.
+        foreach (int seed in new[] { 1, 2, 3 })
+            Assert.InRange(RmsDb(SoundSynth.Make(name, seed)), -32.0, -20.0);
+    }
+
+    [Theory]
+    [InlineData(SoundSynth.Voice.Normal)]
+    [InlineData(SoundSynth.Voice.Shout)]
+    [InlineData(SoundSynth.Voice.Demon)]
+    public void Babble_IsMasteredAtAComfortableLevel(SoundSynth.Voice voice) =>
+        Assert.InRange(RmsDb(SoundSynth.Babble("i can see ur browser history", 1, voice)), -32.0, -20.0);
+}

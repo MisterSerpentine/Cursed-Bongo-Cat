@@ -43,8 +43,9 @@ it early.
 collapse into a demon groan, gibberish babble whenever it talks (shouting in CAPS, and sometimes something
 much deeper answers), a heartbeat that speeds up as it stalks your cursor over a low drone, a BOO stab,
 glitches, boings, an out-of-tune error ding, a meow that goes on too long and sinks into the floor, and a
-riser and a boom for F9. Sounds are local only (never sent to the party) and have their own volume, separate
-from the game's. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
+riser and a boom for F9. Sounds are local only (never sent to the party). Bongo Cat itself has no sound (its
+Unity audio engine is switched off), so the mod plays through Windows directly: use the volume slider in the
+Cursed settings tab, or "Bongo Cat" in the Windows volume mixer. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
 `heartbeat.wav`, …, see `SoundSynth.All`) in `BepInEx\plugins\CursedBongo\sounds`.
 
 **Party sharing**: in a *private or friends-only* lobby, the cat's lines and a pat on everyone's cat at the

@@ -7,22 +7,20 @@ using UnityEngine;
 namespace CursedBongo
 {
     /// <summary>
-    /// Plays the cat's synthesized sounds (local only, never sent to the party). A .wav named after a sound in
+    /// Plays the cat's synthesized sounds (local only, never sent to the party) through the mod's own mixer and
+    /// Windows' waveOut: Bongo Cat's Unity audio engine is disabled. A .wav named after a sound in
     /// BepInEx\plugins\CursedBongo\sounds replaces it. Respects the Sound settings live.
     /// </summary>
     public static class Sfx
     {
-        private const int Voices = 10;
         private const int Variants = 3;
 
-        private static readonly Dictionary<string, AudioClip[]> Clips = new Dictionary<string, AudioClip[]>();
+        private static readonly Dictionary<string, float[][]> Sounds = new Dictionary<string, float[][]>();
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
         private static readonly System.Random Rng = new System.Random();
-        private static AudioSource[] _voices;
-        private static float[] _voiceGain;
-        private static AudioSource _loop;
+        private static readonly Mixer Mix = new Mixer();
+        private static WaveOut _out;
         private static string _loopName;
-        private static int _next;
         private static bool _broken;
         private static string _soundsDir;
 
@@ -45,28 +43,29 @@ namespace CursedBongo
             { "WrongCat", SoundSynth.Meow }, { "MemoryCallback", SoundSynth.Whisper },
         };
 
-        private static bool On => !_broken && _voices != null && Plugin.Sounds.Value && Plugin.Volume.Value > 0.001f;
+        private static bool On => !_broken && _out != null && Plugin.Sounds.Value && Plugin.Volume.Value > 0.001f;
 
-        public static void Init(GameObject host)
+        public static void Init()
         {
             try
             {
                 _soundsDir = Path.Combine(Path.GetDirectoryName(typeof(Sfx).Assembly.Location) ?? "", "sounds");
-                _voices = new AudioSource[Voices];
-                _voiceGain = new float[Voices];
-                for (int i = 0; i < Voices; i++) _voices[i] = host.AddComponent<AudioSource>();
-                _loop = host.AddComponent<AudioSource>();
-                _loop.loop = true;
+                ApplyVolume();
                 Plugin.Volume.SettingChanged += (_, __) => ApplyVolume();
-                Plugin.Sounds.SettingChanged += (_, __) => { if (!Plugin.Sounds.Value) StopLoop(); ApplyVolume(); };
+                Plugin.Sounds.SettingChanged += (_, __) => { if (!Plugin.Sounds.Value) Mix.StopAll(); _loopName = null; ApplyVolume(); };
+                var wave = new WaveOut(Mix);
+                if (!wave.Start()) { _broken = true; return; }
+                _out = wave;
                 int overrides = Directory.Exists(_soundsDir) ? Directory.GetFiles(_soundsDir, "*.wav").Length : 0;
-                Plugin.Log.LogInfo($"sfx: ready ({overrides} override .wav files in {_soundsDir})");
+                Plugin.Log.LogInfo($"sfx: ready via waveOut ({overrides} override .wav files in {_soundsDir})");
             }
-            catch (Exception e)
-            {
-                _broken = true;
-                Plugin.Log.LogError($"sfx: audio unavailable, the cat will be silent: {e}");
-            }
+            catch (Exception e) { Fail(e); }
+        }
+
+        public static void Shutdown()
+        {
+            try { _out?.Dispose(); } catch { }
+            _out = null;
         }
 
         /// <summary>Plays a named sound; rate-limited per sound so a rocket storm doesn't become white noise.</summary>
@@ -76,9 +75,8 @@ namespace CursedBongo
             float now = Time.unscaledTime;
             if (LastPlayed.TryGetValue(name, out float last) && now - last < minInterval) return;
             LastPlayed[name] = now;
-            var clips = Get(name);
-            if (clips == null) return;
-            PlayClip(clips[Rng.Next(clips.Length)], gain);
+            var variants = Get(name);
+            if (variants != null) Mix.Play(variants[Rng.Next(variants.Length)], gain);
         }
 
         /// <summary>Gibberish voice for a speech bubble.</summary>
@@ -91,7 +89,7 @@ namespace CursedBongo
             float now = Time.unscaledTime;
             if (LastPlayed.TryGetValue("babble", out float last) && now - last < 0.3f) return;
             LastPlayed["babble"] = now;
-            try { PlayClip(MakeClip("babble", SoundSynth.Babble(text, Rng.Next(), voice), SoundSynth.Rate), 0.7f); }
+            try { Mix.Play(SoundSynth.Babble(text, Rng.Next(), voice), 0.7f); }
             catch (Exception e) { Fail(e); }
         }
 
@@ -100,86 +98,54 @@ namespace CursedBongo
             if (eventName != null && EventSounds.TryGetValue(eventName, out var s)) Play(s, 1f, 0.5f);
         }
 
-        /// <summary>A looping bed (the stalker's heartbeat drone). One at a time; StopLoop ends it.</summary>
+        /// <summary>A looping bed (the stalker's drone). One at a time; StopLoop ends it.</summary>
         public static void Loop(string name)
         {
             if (!On || _loopName == name) return;
-            var clips = Get(name);
-            if (clips == null) return;
-            _loop.clip = clips[0];
+            var variants = Get(name);
+            if (variants == null) return;
+            Mix.SetLoop(variants[0], 0.6f);
             _loopName = name;
-            ApplyVolume();
-            _loop.Play();
         }
 
         public static void StopLoop()
         {
-            if (_loop == null || _loopName == null) return;
-            _loop.Stop();
+            Mix.StopLoop();
             _loopName = null;
         }
 
         public static void StopAll()
         {
-            StopLoop();
-            if (_voices != null) foreach (var v in _voices) if (v) v.Stop();
+            Mix.StopAll();
+            _loopName = null;
         }
 
         public static void PlayRandom() => Play(SoundSynth.All[Rng.Next(SoundSynth.All.Length)], 1f, 0f);
 
         // ---------------- internals ----------------
 
-        private static void PlayClip(AudioClip clip, float gain)
-        {
-            if (clip == null) return;
-            int i = _next;
-            _next = (_next + 1) % Voices;
-            var src = _voices[i];
-            src.Stop();
-            if (src.clip && src.clip.name == "babble") UnityEngine.Object.Destroy(src.clip); // one-off speech clips
-            src.clip = clip;
-            _voiceGain[i] = gain;
-            src.volume = Plugin.Volume.Value * gain;
-            src.Play();
-        }
+        private static void ApplyVolume() => Mix.Master = Plugin.Sounds.Value ? Plugin.Volume.Value : 0f;
 
-        private static void ApplyVolume()
+        private static float[][] Get(string name)
         {
-            if (_voices == null) return;
-            float v = Plugin.Sounds.Value ? Plugin.Volume.Value : 0f;
-            for (int i = 0; i < Voices; i++) if (_voices[i]) _voices[i].volume = v * _voiceGain[i];
-            if (_loop) _loop.volume = v * 0.6f;
-        }
-
-        private static AudioClip[] Get(string name)
-        {
-            if (Clips.TryGetValue(name, out var c)) return c;
+            if (Sounds.TryGetValue(name, out var s)) return s;
             try
             {
                 string file = Path.Combine(_soundsDir ?? "", name + ".wav");
                 if (File.Exists(file) && WavReader.TryRead(File.ReadAllBytes(file), out var wav, out int rate))
                 {
-                    c = new[] { MakeClip(name, wav, rate) };
+                    s = new[] { Mixer.Resample(wav, rate, SoundSynth.Rate) };
                     Plugin.Log.LogInfo($"sfx: {name} replaced by {file}");
                 }
                 else
                 {
-                    c = new AudioClip[Variants];
-                    for (int v = 0; v < Variants; v++) c[v] = MakeClip(name, SoundSynth.Make(name, Rng.Next()), SoundSynth.Rate);
+                    s = new float[Variants][];
+                    for (int v = 0; v < Variants; v++) s[v] = SoundSynth.Make(name, Rng.Next());
                 }
             }
             catch (Exception e) { Fail(e); return null; }
-            Clips[name] = c;
-            return c;
-        }
-
-        private static AudioClip MakeClip(string name, float[] samples, int rate)
-        {
-            // This Unity build strips AudioClip.SetData; the PCM reader callback is the only way in.
-            var feeder = new Feeder(samples);
-            var clip = AudioClip.Create(name, samples.Length, 1, rate, false, feeder.Read, feeder.SetPosition);
-            clip.hideFlags = HideFlags.DontUnloadUnusedAsset;
-            return clip;
+            Sounds[name] = s;
+            return s;
         }
 
         private static void Fail(Exception e)
@@ -187,18 +153,6 @@ namespace CursedBongo
             if (_broken) return;
             _broken = true;
             Plugin.Log.LogError($"sfx: sound failed, going silent: {e}");
-        }
-
-        private sealed class Feeder
-        {
-            private readonly float[] _s;
-            private int _pos;
-            public Feeder(float[] s) { _s = s; }
-            public void SetPosition(int p) => _pos = p;
-            public void Read(float[] data)
-            {
-                for (int i = 0; i < data.Length; i++) data[i] = _pos < _s.Length ? _s[_pos++] : 0f;
-            }
         }
     }
 }
