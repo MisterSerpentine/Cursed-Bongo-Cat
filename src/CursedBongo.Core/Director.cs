@@ -17,11 +17,16 @@ namespace CursedBongo.Core
         public Needs Needs { get; }
         public bool Rare { get; }
         public int MinSessions { get; }
+        private readonly bool _remoteSafe;
+
+        /// <summary>A friend may trigger it: it only touches the cats and the game. Never true for real-world tricks.</summary>
+        public bool RemoteSafe => _remoteSafe && !Needs.HasFlag(Needs.RealTricks);
 
         public EventSpec(string name, int tier, float weight = 1f, float cooldown = 60f, Needs needs = Needs.None,
-            bool rare = false, int minSessions = 0)
+            bool rare = false, int minSessions = 0, bool remoteSafe = false)
         {
             Name = name; Tier = tier; Weight = weight; Cooldown = cooldown; Needs = needs; Rare = rare; MinSessions = minSessions;
+            _remoteSafe = remoteSafe;
         }
     }
 
@@ -47,7 +52,13 @@ namespace CursedBongo.Core
 
         public Director(IReadOnlyList<EventSpec> catalog, Random rng) { _catalog = catalog; _rng = rng; }
 
-        public EventSpec Pick(float now, int tier, Abilities a, string forced = null)
+        /// <summary>Dev: pick events regardless of their cooldowns.</summary>
+        public bool IgnoreCooldowns { get; set; }
+
+        /// <summary>The most recent events, oldest first.</summary>
+        public IReadOnlyList<string> History => _history;
+
+        public EventSpec Pick(float now, int tier, Abilities a, string forced = null, float rareScale = 1f)
         {
             if (!string.IsNullOrEmpty(forced))
             {
@@ -60,7 +71,7 @@ namespace CursedBongo.Core
 
             var rares = eligible.Where(e => e.Rare).ToList();
             var normal = eligible.Where(e => !e.Rare).ToList();
-            var pool = rares.Count > 0 && (normal.Count == 0 || _rng.NextDouble() < RareChance) ? rares : normal;
+            var pool = rares.Count > 0 && (normal.Count == 0 || _rng.NextDouble() < Math.Min(1.0, RareChance * rareScale)) ? rares : normal;
 
             var fresh = pool.Where(e => !_history.Contains(e.Name)).ToList();
             if (fresh.Count == 0) return pool.OrderBy(e => _lastRun.TryGetValue(e.Name, out var t) ? t : float.MinValue).First();
@@ -82,9 +93,13 @@ namespace CursedBongo.Core
             return baseGap / Math.Max(1f, intensity) * (1f - 0.5f * c / 100f);
         }
 
-        private bool OnCooldown(EventSpec e, float now) => _lastRun.TryGetValue(e.Name, out var t) && now < t + e.Cooldown;
+        private bool OnCooldown(EventSpec e, float now) => !IgnoreCooldowns && CooldownLeft(e, now) > 0f;
 
-        private static bool NeedsMet(Needs n, Abilities a) =>
+        /// <summary>Seconds until e may run again (0 when ready).</summary>
+        public float CooldownLeft(EventSpec e, float now) =>
+            _lastRun.TryGetValue(e.Name, out var t) ? Math.Max(0f, t + e.Cooldown - now) : 0f;
+
+        public static bool NeedsMet(Needs n, Abilities a) =>
             (!n.HasFlag(Needs.MultiMonitor) || a.Monitors >= 2)
             && (!n.HasFlag(Needs.Stretch) || a.StretchOk)
             && (!n.HasFlag(Needs.RealTricks) || a.RealTricks);
@@ -119,6 +134,8 @@ namespace CursedBongo.Core
         public static float RatePerSecond(float intensity) => intensity / 120f;
 
         public void Add(float v) => _value = Clamp(_value + v);
+
+        public void Set(float v) => _value = Clamp(v);
 
         public void Tick(float dt, float intensity, bool raging) => Add(RatePerSecond(intensity) * dt * (raging ? 2f : 1f));
 
