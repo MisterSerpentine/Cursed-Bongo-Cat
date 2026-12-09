@@ -4,11 +4,12 @@ using System.Collections.Generic;
 using System.Linq;
 using BongoCat.OSSpecific;
 using CursedBongo.Core;
+using DG.Tweening;
 using UnityEngine;
 
 namespace CursedBongo
 {
-    public enum MultiMonitorMode { Auto, HopOnly, Off }
+    public enum MultiMonitorMode { Auto, EventsOnly, HopOnly, Off }
 
     /// <summary>
     /// Lets the cat leave its monitor: stretches Bongo Cat's own window over every monitor (cut to their exact
@@ -25,9 +26,37 @@ namespace CursedBongo
 
         public MonitorLayout Layout { get; private set; }
         public bool Stretched { get; private set; }
-        public int CurrentMonitor { get; private set; }
 
-        public bool StretchAvailable => !_healthFailed && Plugin.MultiMonitor.Value == MultiMonitorMode.Auto;
+        /// <summary>
+        /// The monitor the cat is on: while stretched, the one under the cat's frame (its resting spot);
+        /// otherwise the one the window is on.
+        /// </summary>
+        public int CurrentMonitor
+        {
+            get
+            {
+                var f = GameRefs.Frame;
+                return Stretched && f ? MonitorUnder(f.position) : _windowMonitor;
+            }
+        }
+
+        /// <summary>The monitor the (unstretched) window is on.</summary>
+        private int _windowMonitor;
+
+        /// <summary>
+        /// True while the cat lives stretched across every monitor between events (MultiMonitor = Auto). The window
+        /// only shrinks home when roaming stops (panic, fullscreen, a game menu, quitting).
+        /// </summary>
+        public bool Roaming { get; private set; }
+
+        /// <summary>Last desktop position of the frame on the home monitor: where it goes back to when roaming stops.</summary>
+        private (int x, int y)? _anchor;
+
+        public bool StretchAvailable => !_healthFailed &&
+            (Plugin.MultiMonitor.Value == MultiMonitorMode.Auto || Plugin.MultiMonitor.Value == MultiMonitorMode.EventsOnly);
+
+        /// <summary>False once a stretch failed its health check this session (then the cat only hops).</summary>
+        public bool StretchHealthy => !_healthFailed;
         public bool HopAvailable => Plugin.MultiMonitor.Value != MultiMonitorMode.Off && Layout.Monitors.Count >= 2;
 
         /// <summary>True while the window is stretched or away from its home monitor (the out-of-bounds patch reads this).</summary>
@@ -35,10 +64,76 @@ namespace CursedBongo
 
         public static DesktopLayer Instance { get; private set; }
 
-        /// <summary>Unstretch and hop home immediately (used on quit, panic and crashes).</summary>
+        /// <summary>Stop roaming, unstretch and hop home immediately (used on quit, panic and crashes).</summary>
         public void ReturnHomeNow()
         {
-            try { Unstretch(); HopHome(); } catch (Exception e) { Plugin.Log.LogError($"desktop: return home failed: {e}"); }
+            try { StopRoaming(); Unstretch(); HopHome(); } catch (Exception e) { Plugin.Log.LogError($"desktop: return home failed: {e}"); }
+        }
+
+        /// <summary>After an event: stay stretched while roaming, otherwise go home as before.</summary>
+        public void Settle()
+        {
+            if (Roaming && Stretched) return;
+            ReturnHomeNow();
+        }
+
+        // ---------------- roaming ----------------
+
+        /// <summary>Stretch over every monitor and stay there. Releases the stretch's render hold once settled.</summary>
+        public IEnumerator StartRoaming()
+        {
+            if (Roaming) yield break;
+            Refresh();
+            if (!StretchAvailable || Layout.Monitors.Count < 2 || _hwnd == IntPtr.Zero) yield break;
+            Roaming = true;
+            Plugin.Log.LogInfo("desktop: roaming");
+            yield return Stretch();
+            if (!Roaming) yield break; // stopped while stretching
+            if (!Stretched) { Roaming = false; Plugin.Log.LogWarning("desktop: roaming failed to stretch"); yield break; }
+            // Settled: let the game go back to drawing on demand, a stretched window doesn't need constant frames.
+            if (_holdingRender) { _holdingRender = false; BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering(); }
+            TrackAnchor();
+        }
+
+        /// <summary>Puts the cat's frame back on the home monitor (if it wandered off), then shrinks the window home.</summary>
+        public void StopRoaming()
+        {
+            if (!Roaming) return;
+            Roaming = false;
+            Plugin.Log.LogInfo("desktop: roaming stopped");
+            var f = GameRefs.Frame;
+            if (Stretched && f && MonitorUnder(f.position) != Home)
+            {
+                f.DOKill();
+                if (_anchor.HasValue) f.position = ToUnity(_anchor.Value.x, _anchor.Value.y);
+                else f.position = MonitorCenterUnity(Home);
+            }
+            Unstretch();
+        }
+
+        /// <summary>Remembers where the frame sits while it is on the home monitor (called about once a second).</summary>
+        public void TrackAnchor()
+        {
+            var f = GameRefs.Frame;
+            if (Stretched && f && MonitorUnder(f.position) == Home) _anchor = ToDesktop(f.position);
+        }
+
+        /// <summary>Moves the cat's resting spot (the game's drag frame) to a point in Unity coordinates.</summary>
+        public void MoveFrameTo(Vector3 unityPos)
+        {
+            var f = GameRefs.Frame;
+            if (f) f.position = new Vector3(unityPos.x, unityPos.y, f.position.z);
+        }
+
+        /// <summary>The monitor containing a Unity point, else the nearest one.</summary>
+        public int MonitorUnder(Vector3 unityPos)
+        {
+            var (x, y) = ToDesktop(unityPos);
+            int i = Layout.IndexAt(x, y);
+            if (i >= 0) return i;
+            var (cx, cy) = Layout.Clamp(x, y);
+            i = Layout.IndexAt(cx, cy);
+            return i >= 0 ? i : Home;
         }
 
         private readonly MonoBehaviour _host;
@@ -69,7 +164,7 @@ namespace CursedBongo
                 _window = Native.WindowRect(_hwnd);
                 int cx = (_window.Left + _window.Right) / 2, cy = (_window.Top + _window.Bottom) / 2;
                 int i = Layout.IndexAt(cx, cy);
-                CurrentMonitor = i >= 0 ? i : Home;
+                _windowMonitor = i >= 0 ? i : Home;
             }
             UpdateActive();
         }
@@ -159,26 +254,26 @@ namespace CursedBongo
 
         public bool HopTo(int monitor)
         {
-            if (Stretched || !HopAvailable || monitor < 0 || monitor >= Layout.Monitors.Count || monitor == CurrentMonitor) return false;
+            if (Stretched || !HopAvailable || monitor < 0 || monitor >= Layout.Monitors.Count || monitor == _windowMonitor) return false;
             MoveTo(monitor);
             return true;
         }
 
         public void HopHome()
         {
-            if (!Stretched && CurrentMonitor != Home) MoveTo(Home);
+            if (!Stretched && _windowMonitor != Home) MoveTo(Home);
         }
 
         private void MoveTo(int monitor)
         {
             if (_hwnd != IntPtr.Zero && monitor >= 0 && monitor < Layout.Monitors.Count) Native.PlaceOnMonitor(_hwnd, Layout.Monitors[monitor]);
             else TransparentWindow.OSInstance?.MoveWindowToMonitor(monitor);
-            CurrentMonitor = monitor;
+            _windowMonitor = monitor;
             _window = Native.WindowRect(_hwnd);
             UpdateActive();
         }
 
-        private void UpdateActive() => Active = Stretched || CurrentMonitor != Home;
+        private void UpdateActive() => Active = Stretched || _windowMonitor != Home;
 
         // ---------------- coordinates ----------------
 
@@ -197,7 +292,7 @@ namespace CursedBongo
         }
 
         /// <summary>Monitors the window currently covers: all of them when stretched, else the current one.</summary>
-        public MonitorLayout Covered => Stretched ? Layout : new MonitorLayout(new[] { Layout.Monitors[Mathf.Clamp(CurrentMonitor, 0, Layout.Monitors.Count - 1)] });
+        public MonitorLayout Covered => Stretched ? Layout : new MonitorLayout(new[] { Layout.Monitors[Mathf.Clamp(_windowMonitor, 0, Layout.Monitors.Count - 1)] });
 
         public Vector3 RandomPoint(int margin)
         {

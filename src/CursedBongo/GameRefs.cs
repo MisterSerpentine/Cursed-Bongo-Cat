@@ -31,6 +31,31 @@ namespace CursedBongo
 
         public bool Resolved { get; private set; }
 
+        private static readonly FieldInfo DraggableField = AccessTools.Field(typeof(MainCat), "_draggable");
+        private static readonly FieldInfo MenuField = AccessTools.Field(typeof(MainCat), "_menu");
+
+        /// <summary>The game's drag frame for the main cat: its resting spot. Null until the game has built it.</summary>
+        public static Transform Frame
+        {
+            get
+            {
+                var mc = MainCat.Instance;
+                var d = mc && DraggableField != null ? DraggableField.GetValue(mc) as Component : null;
+                return d ? d.transform : null;
+            }
+        }
+
+        /// <summary>True while the cat's own menu (shop, settings, ...) is open.</summary>
+        public static bool MenuOpen
+        {
+            get
+            {
+                var mc = MainCat.Instance;
+                var m = mc && MenuField != null ? MenuField.GetValue(mc) as Component : null;
+                return m && m.gameObject.activeInHierarchy;
+            }
+        }
+
         public bool TryResolve()
         {
             if (Resolved) return true;
