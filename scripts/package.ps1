@@ -5,15 +5,36 @@ Contents: BepInEx 5 (x64), the doorstop config pointing at BepInEx\unstripped_co
 Windows Mono class libraries (Bongo Cat ships stripped ones that crash BepInEx), and the plugin.
 
   .\scripts\package.ps1 -UnityEditor "C:\Program Files\Unity\Hub\Editor\6000.3.8f1"
+
+  .\scripts\package.ps1 -DevMenu    # only builds a dev DLL (with the dev menu) into your own game folder, no zip
 #>
 param(
     [string]$Version = "1.0.0",
     [string]$UnityEditor = "C:\Program Files\Unity\Hub\Editor\6000.3.8f1",
     [string]$BepInExVersion = "5.4.23.6",
-    [string]$GameDir = ""   # empty: the build finds Bongo Cat in your Steam libraries
+    [string]$GameDir = "",  # empty: the build finds Bongo Cat in your Steam libraries
+    [switch]$DevMenu        # build the dev menu into your own game folder only; never makes a zip
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
+$gameArg = if ($GameDir) { @("-p:GameDir=$GameDir") } else { @() }
+
+if ($DevMenu) {
+    dotnet build (Join-Path $root "src\CursedBongo") -c Release -p:DevMenu=true --no-incremental @gameArg | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "dev build failed" }
+    Write-Host "Dev build copied into the game folder. Running package.ps1 without -DevMenu replaces it with the release DLL."
+    return
+}
+
+# True when the DLL has the dev menu in it: its type name (UTF-8 metadata) or the unlock code (UTF-16 string).
+function Test-DevMenu([string]$dll) {
+    $hex = [System.BitConverter]::ToString([System.IO.File]::ReadAllBytes($dll))
+    $needles = @([System.Text.Encoding]::UTF8.GetBytes("DevMenu"),
+                 [System.Text.Encoding]::Unicode.GetBytes("pussy"),
+                 [System.Text.Encoding]::Unicode.GetBytes("PUSSY"))
+    foreach ($n in $needles) { if ($hex.Contains([System.BitConverter]::ToString($n))) { return $true } }
+    return $false
+}
 $work = Join-Path $root "dist\work"
 $zip = Join-Path $root "dist\CursedBongo-$Version.zip"
 
@@ -43,12 +64,15 @@ $libs = "Mono.Security", "mscorlib", "System.Configuration", "System.Core", "Sys
 foreach ($l in $libs) { Copy-Item "$src\$l.dll" $corlib }
 
 # 4. The plugin
-$gameArg = if ($GameDir) { @("-p:GameDir=$GameDir") } else { @() }
-dotnet build (Join-Path $root "src\CursedBongo") -c Release @gameArg | Out-Null
+# --no-incremental: never reuse outputs from an earlier dev build.
+dotnet build (Join-Path $root "src\CursedBongo") -c Release -p:DevMenu=false --no-incremental @gameArg | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "build failed" }
 $out = Join-Path $root "src\CursedBongo\bin\Release\net472"
 $plugins = New-Item -ItemType Directory -Force (Join-Path $work "BepInEx\plugins\CursedBongo")
 Copy-Item "$out\CursedBongo.dll", "$out\CursedBongo.Core.dll" $plugins
+foreach ($dll in "CursedBongo.dll", "CursedBongo.Core.dll") {
+    if (Test-DevMenu (Join-Path $plugins $dll)) { throw "dev menu found in release $dll" }
+}
 Copy-Item (Join-Path $root "INSTALL.txt") $work
 
 if (Test-Path $zip) { Remove-Item $zip }

@@ -8,6 +8,8 @@
     <AssemblyName>CursedBongo</AssemblyName>
     <RootNamespace>CursedBongo</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- -p:DevMenu=true builds the owner's dev menu in. Never for the friends' zip (package.ps1 checks). -->
+    <DefineConstants Condition="'$(DevMenu)' == 'true'">$(DefineConstants);DEVMENU</DefineConstants>
     <!-- GameDir: pass -p:GameDir="...\BongoCat" (or set a GameDir environment variable) to override.
          Otherwise FindGameDir looks for Bongo Cat in every Steam library on this PC. -->
   </PropertyGroup>
