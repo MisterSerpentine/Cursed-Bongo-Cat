@@ -30,6 +30,7 @@ namespace CursedBongo
         private static volatile int _generation;
         private static long _busySinceTicks; // 0 = idle
         private static int _fileCounter;
+        private static readonly FailStreak FailedRenders = new FailStreak(3);
 
         private static object _sapiVoice;      // SAPI.SpVoice, when COM works
         private static Process _ps;            // the PowerShell fallback
@@ -127,9 +128,13 @@ namespace CursedBongo
             try
             {
                 bool ok = _sapiVoice != null ? SapiRender(text, file) : PsRender(text, file);
-                if (!ok || !File.Exists(file)) return null;
-                if (!WavReader.TryRead(File.ReadAllBytes(file), out var wav, out int rate) || wav.Length == 0) return null;
-                return Mixer.Resample(wav, rate, SoundSynth.Rate);
+                if (ok && File.Exists(file) && WavReader.TryRead(File.ReadAllBytes(file), out var wav, out int rate) && wav.Length > 0)
+                {
+                    FailedRenders.Succeed();
+                    return Mixer.Resample(wav, rate, SoundSynth.Rate);
+                }
+                if (FailedRenders.Fail()) Fail("lines keep failing to render");
+                return null;
             }
             catch (Exception e) { Fail(e.Message); return null; }
             finally
@@ -187,28 +192,27 @@ namespace CursedBongo
 
         // ---------------- PowerShell fallback ----------------
 
-        private const string PsScript = @"
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-Add-Type -AssemblyName System.Speech
-$s = New-Object System.Speech.Synthesis.SpeechSynthesizer
-if ($s.GetInstalledVoices().Count -eq 0) { [Console]::Out.WriteLine('novoice'); [Console]::Out.Flush(); exit }
-[Console]::Out.WriteLine('ready'); [Console]::Out.Flush()
-while ($true) {
-  $l = [Console]::In.ReadLine()
-  if ($l -eq $null) { break }
-  $i = $l.IndexOf([char]9)
-  try { $s.SetOutputToWaveFile($l.Substring(0, $i)); $s.Speak($l.Substring($i + 1)); $s.SetOutputToNull(); [Console]::Out.WriteLine('ok') }
-  catch { try { $s.SetOutputToNull() } catch {}; [Console]::Out.WriteLine('err') }
-  [Console]::Out.Flush()
-}";
+        // A plain, readable one-line -Command (no -EncodedCommand, no hidden-window flag, no file written): it loads
+        // System.Speech, then for each stdin line (base64 UTF-8 "path TAB text", see SpeechWire) writes one WAV.
+        // Kept free of double quotes so it fits inside one quoted argument.
+        private const string PsScript =
+            "$ErrorActionPreference='Stop'; $ProgressPreference='SilentlyContinue'; " +
+            "Add-Type -AssemblyName System.Speech; " +
+            "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; " +
+            "if ($s.GetInstalledVoices().Count -eq 0) { [Console]::Out.WriteLine('novoice'); [Console]::Out.Flush(); exit }; " +
+            "[Console]::Out.WriteLine('ready'); [Console]::Out.Flush(); " +
+            "while ($true) { " +
+            "$l = [Console]::In.ReadLine(); if ($l -eq $null) { break }; " +
+            "try { $p = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($l)); $i = $p.IndexOf([char]9); " +
+            "$s.SetOutputToWaveFile($p.Substring(0, $i)); $s.Speak($p.Substring($i + 1)); $s.SetOutputToNull(); [Console]::Out.WriteLine('ok') } " +
+            "catch { try { $s.SetOutputToNull() } catch {}; [Console]::Out.WriteLine('err') }; " +
+            "[Console]::Out.Flush() }";
 
         private static bool StartPowerShell()
         {
             try
             {
-                string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(PsScript));
-                var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + encoded)
+                var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command \"" + PsScript + "\"")
                 {
                     UseShellExecute = false, CreateNoWindow = true,
                     RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -237,9 +241,7 @@ while ($true) {
         private static bool PsRender(string text, string file)
         {
             if (_ps == null || _ps.HasExited) { Fail("powershell exited"); return false; }
-            var sb = new StringBuilder(text.Length);
-            foreach (char ch in text) sb.Append(ch < 32 || ch > 126 ? ' ' : ch); // ASCII only: stdin is ANSI
-            _ps.StandardInput.WriteLine(file + "\t" + sb);
+            _ps.StandardInput.WriteLine(SpeechWire.Encode(file, text));
             _ps.StandardInput.Flush();
             string reply = ReadLine(LineTimeoutMs);
             while (reply != null && reply != "ok" && reply != "err") reply = ReadLine(LineTimeoutMs);

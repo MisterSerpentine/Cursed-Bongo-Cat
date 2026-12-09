@@ -49,7 +49,9 @@ collapse into a demon groan, gibberish babble whenever it talks (shouting in CAP
 much deeper answers), a heartbeat that speeds up as it stalks your cursor over a low drone, a BOO stab,
 glitches, boings, an out-of-tune error ding, a meow that goes on too long and sinks into the floor, and a
 riser and a boom for F9. It can also **talk out loud** with the Windows text-to-speech voice: by default
-about 1 in 4 of its lines (the `Voice` setting). Sounds are local only (never sent to the party). Bongo Cat itself has no sound (its
+about 1 in 4 of its lines (the `Voice` setting). To do that it may start one windowless `powershell.exe`
+that loads Windows' own `System.Speech` and turns lines into sound files; `Voice = Babble` or `Off` never
+starts it. Sounds are local only (never sent to the party). Bongo Cat itself has no sound (its
 Unity audio engine is switched off), so the mod plays through Windows directly: use the volume slider in the
 Cursed settings tab, or "Bongo Cat" in the Windows volume mixer. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
 `heartbeat.wav`, …, see `SoundSynth.All`) in `BepInEx\plugins\CursedBongo\sounds`.

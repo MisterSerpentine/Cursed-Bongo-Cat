@@ -68,4 +68,39 @@ namespace CursedBongo.Core
 
         private static float Lerp(float a, float b, float k) => a + (b - a) * k;
     }
+
+    /// <summary>
+    /// One request to the PowerShell speech process: "path TAB text" as base64 UTF-8, so a non-ASCII profile path or
+    /// line survives whatever code page the child's stdin uses.
+    /// </summary>
+    public static class SpeechWire
+    {
+        public static string Encode(string path, string text)
+        {
+            const char Tab = (char)9;
+            string flat = (text ?? "").Replace(Tab, (char)32).Replace((char)13, (char)32).Replace((char)10, (char)32);
+            return Convert.ToBase64String(Encoding.UTF8.GetBytes(path + Tab + flat));
+        }
+
+        public static (string path, string text) Decode(string line)
+        {
+            string s = Encoding.UTF8.GetString(Convert.FromBase64String(line));
+            int i = s.IndexOf('\t');
+            return (s.Substring(0, i), s.Substring(i + 1));
+        }
+    }
+
+    /// <summary>Gives up after <c>limit</c> failures in a row; a success starts over.</summary>
+    public sealed class FailStreak
+    {
+        private readonly int _limit;
+        private int _count;
+
+        public FailStreak(int limit) { _limit = limit; }
+
+        /// <summary>Records a failure. True when the streak reached the limit.</summary>
+        public bool Fail() => ++_count >= _limit;
+
+        public void Succeed() => _count = 0;
+    }
 }

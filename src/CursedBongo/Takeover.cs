@@ -301,6 +301,7 @@ namespace CursedBongo
 
         public void Panic()
         {
+            Sfx.StopAll(); // also drops speech still rendering, so nothing plays after F10 (the panic line below still does)
             AbortCurrent();
             _pausedUntil = _now + PanicPauseSeconds;
             _c.Say(Lines.Panic.Next());
