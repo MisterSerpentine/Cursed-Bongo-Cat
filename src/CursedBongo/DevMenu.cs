@@ -99,8 +99,19 @@ namespace CursedBongo
             Open = !Open;
             Sfx.Play(SoundSynth.Boing, 0.8f, 0f);
             Plugin.Log.LogInfo(Open ? "dev: menu open" : "dev: menu closed");
-            if (Open) { _placed = false; _dirty = true; }
-            else if (_root) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
+            // The game only stops click-through over UI while its cursor is "visible" and Gaming Mode is off: force it,
+            // so clicks on the menu never land on the window behind. And it only draws on demand: keep it drawing.
+            BongoCat.OSSpecific.TransparentWindow.ForceInteractive = Open;
+            if (Open)
+            {
+                _placed = false; _dirty = true; _monitorShift = 0;
+                BongoCat.OnDemandRenderHelper.Instance?.ResumeRendering();
+            }
+            else
+            {
+                if (_root) { UnityEngine.Object.Destroy(_root.gameObject); _root = null; }
+                BongoCat.OnDemandRenderHelper.Instance?.TryPauseRendering();
+            }
         }
 
         private void Flash(string s) { _flash = s; _flashUntil = Time.unscaledTime + 4f; _dirty = true; }
@@ -111,11 +122,16 @@ namespace CursedBongo
         private void Place()
         {
             var desk = _d.Desk;
-            int n = desk.Layout.Monitors.Count;
+            // Only monitors the window covers right now (all of them while stretched): anywhere else the menu would be
+            // off the window and invisible.
+            var covered = desk.Covered.Monitors;
+            if (_placed && !covered.Any(m => m.Contains(_desktopPos.x, _desktopPos.y))) _placed = false;
             if (!_placed)
             {
-                int m = ((desk.CurrentMonitor + _monitorShift) % n + n) % n;
-                var mon = desk.Layout.Monitors[m];
+                var cat = desk.Layout.Monitors[Mathf.Clamp(desk.CurrentMonitor, 0, desk.Layout.Monitors.Count - 1)];
+                int start = Math.Max(0, covered.ToList().FindIndex(m => m.Equals(cat)));
+                int n = covered.Count;
+                var mon = covered[((start + _monitorShift) % n + n) % n];
                 _desktopPos = (mon.Left + 40 + (int)(W / 2), mon.Top + 40 + (int)(H / 2));
                 _placed = true;
             }
