@@ -30,6 +30,15 @@ namespace CursedBongo
 
         public bool Running => _running != null;
 
+        /// <summary>True while the running event came from a friend's trigger.</summary>
+        public bool CurrentIsRemote { get; private set; }
+
+        /// <summary>F10 pause or a fullscreen app (friends' triggers wait for neither).</summary>
+        public bool PausedNow => Panicked || _fullscreen;
+
+        /// <summary>Dev: don't start new events of the cat's own.</summary>
+        public bool DevPaused;
+
         /// <summary>True during the 10-minute pause after F10.</summary>
         public bool Panicked => _now < _pausedUntil;
         public float Control => _meter.Value;
@@ -64,10 +73,17 @@ namespace CursedBongo
         public void Tick(float dt, bool raging)
         {
             _now += dt;
-            if (!Plugin.Takeover.Value || Plugin.Chaos.Level <= 0) { if (Running) AbortCurrent(); return; }
+            // A friend's trigger runs even with the takeover off or at level 0 (the user decided that), so a running
+            // event is supervised whatever the settings say; only the cat's own events stop when it's switched off.
+            bool on = Plugin.Takeover.Value && Plugin.Chaos.Level > 0;
+            if (!on && Running && !CurrentIsRemote) AbortCurrent();
+            if (!on && !Running) return;
 
-            _meter.Tick(dt, _c.Intensity, raging);
-            if (_meter.Value > _sessionPeak) _sessionPeak = _meter.Value;
+            if (on)
+            {
+                _meter.Tick(dt, _c.Intensity, raging);
+                if (_meter.Value > _sessionPeak) _sessionPeak = _meter.Value;
+            }
 
             if (_now >= _nextFullscreenCheck)
             {
@@ -84,7 +100,7 @@ namespace CursedBongo
                 if (_now - _eventStarted > MaxEventSeconds) { Plugin.Log.LogWarning($"takeover: {_current?.Spec.Name} ran too long, aborting"); AbortCurrent(); }
                 return;
             }
-            if (_fullscreen || _now < _pausedUntil || Blocked()) return;
+            if (!on || DevPaused || _fullscreen || _now < _pausedUntil || Blocked()) return;
             if (_now < _nextEvent && _forceOnce == null) return;
 
             StartNext();
@@ -135,9 +151,15 @@ namespace CursedBongo
             _meter.Add(ControlMeter.EventBump);
             _c.Memory.Seen.Add(spec.Name);
             Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
+            Launch(ev, false);
+        }
+
+        private void Launch(CatEvent ev, bool remote)
+        {
             _current = ev;
+            CurrentIsRemote = remote;
             _eventStarted = _now;
-            Sfx.ForEvent(spec.Name);
+            Sfx.ForEvent(ev.Spec.Name);
             _c.HoldRendering();
             CaptureSpeech();
             var co = _c.Host.StartCoroutine(Wrap(ev));
@@ -145,6 +167,20 @@ namespace CursedBongo
             // already cleared _current; don't mark a finished event as running.
             if (_current == ev) _running = co;
         }
+
+        /// <summary>
+        /// Runs a friend's trigger (already approved by TriggerGate). It doesn't count as the cat's own idea: no control
+        /// bump and no memory, but the cooldown is set. Never says who sent it.
+        /// </summary>
+        public void RunRemote(CatEvent ev)
+        {
+            _c.Desk.Refresh();
+            _director.Record(ev.Spec, _now);
+            Plugin.Log.LogInfo($"takeover: remote {ev.Spec.Name}");
+            Launch(ev, true);
+        }
+
+        public CatEvent Find(string name) => name != null && _byName.TryGetValue(name, out var ev) ? ev : null;
 
         // The speech bubble belongs to the cat's frame, not the cat: while an event moves the cat around,
         // keep the bubble at the same offset from it, and put it back afterwards.
@@ -201,6 +237,7 @@ namespace CursedBongo
             _c.CleanUp();
             _running = null;
             _current = null;
+            CurrentIsRemote = false;
         }
 
         /// <summary>Stops the running event (if any) and puts everything back.</summary>
@@ -209,6 +246,7 @@ namespace CursedBongo
             if (_running != null) { _c.Host.StopCoroutine(_running); Plugin.Log.LogInfo($"takeover: aborted {_current?.Spec.Name}"); }
             _running = null;
             _current = null;
+            CurrentIsRemote = false;
             _c.CleanUp();
         }
 

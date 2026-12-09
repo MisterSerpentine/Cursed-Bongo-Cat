@@ -11,9 +11,9 @@ namespace CursedBongo
     {
         public static IReadOnlyList<CatEvent> All => new[]
         {
-            CatEvent.Of("TheCatLeaves", 1, TheCatLeaves, cooldown: 1800f, rare: true),
-            CatEvent.Of("WrongCat", 1, WrongCat, cooldown: 900f, rare: true),
-            CatEvent.Of("MemoryCallback", 1, MemoryCallback, cooldown: 600f, rare: true, minSessions: 3),
+            CatEvent.Of("TheCatLeaves", 1, TheCatLeaves, cooldown: 1800f, rare: true, remoteSafe: true),
+            CatEvent.Of("WrongCat", 1, WrongCat, cooldown: 900f, rare: true, remoteSafe: true),
+            CatEvent.Of("MemoryCallback", 1, MemoryCallback, cooldown: 600f, rare: true, minSessions: 3, remoteSafe: true),
         };
 
         /// <summary>Walks off the screen. Nothing for a minute. Comes back wearing sunglasses.</summary>

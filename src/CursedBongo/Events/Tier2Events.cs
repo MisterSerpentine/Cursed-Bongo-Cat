@@ -11,15 +11,15 @@ namespace CursedBongo
     {
         public static IReadOnlyList<CatEvent> All => new[]
         {
-            CatEvent.Of("Escape", 2, Escape, cooldown: 180f, needs: Needs.Stretch | Needs.MultiMonitor),
-            CatEvent.Of("Hopscotch", 2, Hopscotch, cooldown: 180f, needs: Needs.MultiMonitor),
-            CatEvent.Of("ErrorPopup", 2, ErrorPopup, cooldown: 150f),
-            CatEvent.Of("ProgressBar", 2, ProgressBar, cooldown: 150f),
-            CatEvent.Of("Peekaboo", 2, Peekaboo, cooldown: 180f, needs: Needs.Stretch | Needs.MultiMonitor),
-            CatEvent.Of("CloneEveryMonitor", 2, CloneEveryMonitor, cooldown: 180f, needs: Needs.Stretch),
-            CatEvent.Of("Conga", 2, Conga, cooldown: 240f, needs: Needs.Stretch),
-            CatEvent.Of("Gravity", 2, Gravity, cooldown: 180f, needs: Needs.Stretch),
-            CatEvent.Of("CatRain", 2, CatRain, cooldown: 240f, needs: Needs.Stretch),
+            CatEvent.Of("Escape", 2, Escape, cooldown: 180f, needs: Needs.Stretch | Needs.MultiMonitor, remoteSafe: true),
+            CatEvent.Of("Hopscotch", 2, Hopscotch, cooldown: 180f, needs: Needs.MultiMonitor, remoteSafe: true),
+            CatEvent.Of("ErrorPopup", 2, ErrorPopup, cooldown: 150f, remoteSafe: true),
+            CatEvent.Of("ProgressBar", 2, ProgressBar, cooldown: 150f, remoteSafe: true),
+            CatEvent.Of("Peekaboo", 2, Peekaboo, cooldown: 180f, needs: Needs.Stretch | Needs.MultiMonitor, remoteSafe: true),
+            CatEvent.Of("CloneEveryMonitor", 2, CloneEveryMonitor, cooldown: 180f, needs: Needs.Stretch, remoteSafe: true),
+            CatEvent.Of("Conga", 2, Conga, cooldown: 240f, needs: Needs.Stretch, remoteSafe: true),
+            CatEvent.Of("Gravity", 2, Gravity, cooldown: 180f, needs: Needs.Stretch, remoteSafe: true),
+            CatEvent.Of("CatRain", 2, CatRain, cooldown: 240f, needs: Needs.Stretch, remoteSafe: true),
             CatEvent.Of("CursorKidnap", 2, CursorKidnap, cooldown: 240f, needs: Needs.RealTricks),
             CatEvent.Of("WindowBully", 2, WindowBully, cooldown: 240f, needs: Needs.RealTricks),
         };

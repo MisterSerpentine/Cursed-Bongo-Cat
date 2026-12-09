@@ -14,8 +14,8 @@ namespace CursedBongo
         public static IReadOnlyList<CatEvent> All => new[]
         {
             CatEvent.Of("BSOD", 3, Bsod, cooldown: 600f),
-            CatEvent.Of("Ransom", 3, Ransom, cooldown: 600f),
-            CatEvent.Of("Giant", 3, Giant, cooldown: 600f, needs: Needs.Stretch),
+            CatEvent.Of("Ransom", 3, Ransom, cooldown: 600f, remoteSafe: true),
+            CatEvent.Of("Giant", 3, Giant, cooldown: 600f, needs: Needs.Stretch, remoteSafe: true),
             CatEvent.Of("NotepadLetter", 3, NotepadLetter, cooldown: 1800f, needs: Needs.RealTricks, minSessions: 2),
             CatEvent.Of("CursorPossession", 3, CursorPossession, cooldown: 480f, needs: Needs.RealTricks),
             CatEvent.Of("WindowConga", 3, WindowConga, cooldown: 600f, needs: Needs.RealTricks),

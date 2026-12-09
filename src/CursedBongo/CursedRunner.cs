@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using BepInEx;
 using CursedBongo.Core;
+using Heathen.SteamworksIntegration;
 using UnityEngine;
 
 namespace CursedBongo
@@ -81,6 +82,34 @@ namespace CursedBongo
             }
         }
 
+        private readonly CueLimiter _triggerLimit = new CueLimiter(1, TriggerGate.PerSenderSeconds);
+
+        /// <summary>A modded friend asked this cat to do a trick. TriggerGate decides; it never looks at the chaos level.</summary>
+        private TriggerVerdict OnFriendTrigger(string name, ulong target, ulong sender)
+        {
+            var ev = _takeover.Find(name);
+            ulong me = 0;
+            try { var lobby = LobbyData.Current; if (lobby.IsValid) me = lobby.Me.user.id.m_SteamID; } catch { }
+            var check = new TriggerCheck
+            {
+                FriendEffects = Plugin.FriendEffects.Value,
+                FriendTriggers = Plugin.FriendTriggers.Value,
+                Target = target,
+                Me = me,
+                Spec = ev?.Spec,
+                Abilities = _takeover.CurrentAbilities(),
+                // The takeover only tracks fullscreen while it runs, so look now.
+                Paused = _takeover.Panicked || _real.IsForegroundFullscreen(),
+                Busy = _takeover.Running || _show.Running,
+            };
+            var verdict = TriggerGate.Decide(check);
+            if (verdict != TriggerVerdict.Run) return verdict;
+            if (!_triggerLimit.Allow(sender, Time.unscaledTime)) return TriggerVerdict.Limited;
+            _chaos.Cancel();
+            _takeover.RunRemote(ev);
+            return TriggerVerdict.Run;
+        }
+
         private void ToggleNuclear()
         {
             if (_show.Running) _show.Abort();
@@ -103,6 +132,7 @@ namespace CursedBongo
             _roam = new RoamController(_desk, this, () => _takeover.Running || _show.Running || _chaos.Stalking,
                 () => _takeover.Panicked, () => _real.IsForegroundFullscreen());
             _link = new ModLink(_refs, fx, () => _show.Running || _takeover.Running);
+            _link.Trigger = OnFriendTrigger;
             PartyShare.Link = _link;
         }
 

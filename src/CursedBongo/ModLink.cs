@@ -14,7 +14,8 @@ namespace CursedBongo
     /// The hidden CursedBongo channel between modded players in the same lobby (see PartyProtocol).
     /// Sending: marks this player as modded in the lobby member data, and sends possession cues.
     /// Receiving: shows a friend's possession on their cat on this screen, and lets a friend's KABOOM
-    /// briefly haunt this cat. Received cues never move the mouse or windows, start events, or touch items.
+    /// briefly haunt this cat. Received cues never move the mouse or windows or touch items. A friend's trigger can
+    /// start one of this cat's events, but only a remote-safe one that TriggerGate approves (never a real-world trick).
     /// </summary>
     public class ModLink
     {
@@ -29,6 +30,9 @@ namespace CursedBongo
         private readonly Dictionary<Transform, Tween> _tweens = new Dictionary<Transform, Tween>();
         private float _nextMark, _nextHaunt;
         private bool _subscribed;
+
+        /// <summary>Runs a friend's trigger: (event name, target SteamID or 0, sender SteamID) to the gate's verdict.</summary>
+        public Func<string, ulong, ulong, TriggerVerdict> Trigger;
 
         /// <param name="busy">True while this cat is doing its own show; haunts are skipped then.</param>
         public ModLink(GameRefs r, CursedFx fx, Func<bool> busy)
@@ -62,6 +66,8 @@ namespace CursedBongo
                 string want = PartyShare.Allowed(quiet: true) ? PartyProtocol.MemberValue : "";
                 var me = lobby.Me;
                 if (me[PartyProtocol.MemberKey] != want) me[PartyProtocol.MemberKey] = want;
+                string triggers = Plugin.FriendTriggers.Value ? "1" : "0";
+                if (me[PartyProtocol.TriggersMemberKey] != triggers) me[PartyProtocol.TriggersMemberKey] = triggers;
             }
             catch (Exception e) { Plugin.Log.LogWarning($"modlink: member flag failed: {e.Message}"); _nextMark = now + 60f; }
         }
@@ -90,7 +96,6 @@ namespace CursedBongo
                 var lobby = LobbyData.Current;
                 if (!lobby.IsValid || msg.lobby != lobby || msg.data == null || msg.data.Length > 512) return;
                 if (!PartyProtocol.TryReadLobbyMessage(msg.ToString(), out int channel, out string message) || channel != PartyProtocol.Channel) return;
-                if (!PartyProtocol.TryDecode(message, out ModCue cue)) return;
 
                 ulong sender = msg.sender.id.m_SteamID;
                 if (sender == lobby.Me.user.id.m_SteamID || !lobby.IsAMember(msg.sender)) return;
@@ -98,10 +103,26 @@ namespace CursedBongo
                 if (!_inbound.Allow(sender, Time.unscaledTime)) return;
 
                 MultiplayerLobbyReferences.GameplayInstances.TryGetValue(msg.sender, out var inst);
-                Apply(cue, inst && !inst.IsHidden && inst.cat ? inst.cat.transform : null);
+                Dispatch(message, sender, inst && !inst.IsHidden && inst.cat ? inst.cat.transform : null);
             }
             catch (Exception e) { Plugin.Log.LogWarning($"modlink: bad cue: {e.Message}"); }
         }
+
+        /// <summary>A validated message from a modded friend: a trigger or a possession cue.</summary>
+        private void Dispatch(string message, ulong sender, Transform friendCat)
+        {
+            if (PartyProtocol.TryDecodeTrigger(message, out string name, out ulong target))
+            {
+                var verdict = Trigger?.Invoke(name, target, sender) ?? TriggerVerdict.Off;
+                LastTrigger = $"{name}: {verdict}";
+                Plugin.Log.LogInfo($"modlink: trigger {name} -> {verdict}"); // never who sent it
+                return;
+            }
+            if (PartyProtocol.TryDecode(message, out ModCue cue)) Apply(cue, friendCat);
+        }
+
+        /// <summary>The last trigger received and what happened to it (shown in the dev menu).</summary>
+        public string LastTrigger { get; private set; } = "none yet";
 
         /// <param name="friendCat">The sender's cat on this screen, or null when it's hidden or gone.</param>
         private void Apply(ModCue cue, Transform friendCat)

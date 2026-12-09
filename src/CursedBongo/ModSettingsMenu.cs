@@ -97,6 +97,7 @@ namespace CursedBongo
                 m == MultiMonitorMode.Auto ? "roam everywhere" : m == MultiMonitorMode.EventsOnly ? "events only" : m == MultiMonitorMode.HopOnly ? "hop only" : "off");
             Toggle("Share with party", "Speech bubbles, pats, emotes and possession cues go to your lobby.", Plugin.ShareWithParty);
             Toggle("Friend effects", "Friends with the mod: their possession shows on their cat here, and their KABOOM can haunt yours.", Plugin.FriendEffects);
+            Toggle("Friend triggers", "Friends with the mod can make your cat do tricks. Never your mouse, windows or desktop.", Plugin.FriendTriggers);
             Toggle("Auto-open chests", "Opens ready chests for you, spending pets. May break the game's rules: use at your own risk.", Plugin.AutoOpenChests);
             Toggle("Sounds", "Synthesized cat noises. Only you hear them.", Plugin.Sounds);
             Slider(SliderRow("Volume", 0, 1, false,

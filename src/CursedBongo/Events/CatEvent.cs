@@ -13,7 +13,7 @@ namespace CursedBongo
         public CatEvent(EventSpec spec, Func<EventContext, IEnumerator> run) { Spec = spec; Run = run; }
 
         public static CatEvent Of(string name, int tier, Func<EventContext, IEnumerator> run, float weight = 1f, float cooldown = 60f,
-            Needs needs = Needs.None, bool rare = false, int minSessions = 0) =>
-            new CatEvent(new EventSpec(name, tier, weight, cooldown, needs, rare, minSessions), run);
+            Needs needs = Needs.None, bool rare = false, int minSessions = 0, bool remoteSafe = false) =>
+            new CatEvent(new EventSpec(name, tier, weight, cooldown, needs, rare, minSessions, remoteSafe), run);
     }
 }

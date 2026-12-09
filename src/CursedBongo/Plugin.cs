@@ -21,6 +21,7 @@ namespace CursedBongo
         public static ChaosProfile Chaos => ChaosProfile.For(DevLevelOverride >= 0 ? DevLevelOverride : ChaosLevel.Value);
         public static ConfigEntry<bool> ShareWithParty;
         public static ConfigEntry<bool> FriendEffects;
+        public static ConfigEntry<bool> FriendTriggers;
         public static ConfigEntry<bool> AutoOpenChests;
         public static ConfigEntry<bool> Takeover;
         public static ConfigEntry<MultiMonitorMode> MultiMonitor;
@@ -41,6 +42,8 @@ namespace CursedBongo
             ShareWithParty = Config.Bind("General", "ShareWithParty", true, "Send speech bubbles, pats, emotes and possession cues to your lobby.");
             FriendEffects = Config.Bind("General", "FriendEffects", true,
                 "Show what friends who also have the mod are doing: their possessed cat shakes and spins on your screen, and their KABOOM can briefly haunt your cat. Never moves your mouse or windows.");
+            FriendTriggers = Config.Bind("General", "FriendTriggers", true,
+                "Let friends with the mod trigger events on your cat. Only cat and in-game tricks, never your mouse, windows or desktop.");
             AutoOpenChests = Config.Bind("General", "AutoOpenChests", false,
                 "Open the cosmetic and emote chests as soon as they are ready, spending pets like a click would. Off by default: automating chests may break the game's rules.");
 
