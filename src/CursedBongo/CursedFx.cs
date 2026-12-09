@@ -70,6 +70,7 @@ namespace CursedBongo
 
         public void Rocket(Vector3? from = null)
         {
+            Sfx.Play(Core.SoundSynth.Rocket, 0.45f, 0.12f);
             if (!_r.Emotes || !_r.HeartSprite) return;
             _r.Emotes.SpawnEmoteParticle(_r.HeartSprite, EmoteBehaviorOverride.Rocket, new EmoteSpawnOptions { StartPos = from });
         }

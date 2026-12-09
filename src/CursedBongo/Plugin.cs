@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace CursedBongo
 {
-    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "2.0.0")]
+    [BepInPlugin("com.cursedbongo.mod", "Cursed Bongo", "2.1.0")]
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource Log;
@@ -18,6 +18,9 @@ namespace CursedBongo
         public static ConfigEntry<bool> RealWorldTricks;
         public static ConfigEntry<KeyCode> PanicKey;
         public static ConfigEntry<string> DebugEvent;
+        public static ConfigEntry<bool> Sounds;
+        public static ConfigEntry<float> Volume;
+        public static ConfigEntry<bool> Babble;
 
         private void Awake()
         {
@@ -32,6 +35,9 @@ namespace CursedBongo
                 "Auto = stretch over all monitors (falls back to hopping), HopOnly = only hop between monitors, Off = stay on one monitor.");
             RealWorldTricks = Config.Bind("Takeover", "RealWorldTricks", true, "Let the cat move your mouse, shove windows around (put back after) and open Notepad.");
             PanicKey = Config.Bind("Takeover", "PanicKey", KeyCode.F10, "Stops the current event and pauses the cat for 10 minutes. F1-F12 or A-Z.");
+            Sounds = Config.Bind("Sound", "Sounds", true, "The cat makes (synthesized) noises. Local only, never sent to the party.");
+            Volume = Config.Bind("Sound", "Volume", 0.6f, new ConfigDescription("Volume of the cat's noises.", new AcceptableValueRange<float>(0f, 1f)));
+            Babble = Config.Bind("Sound", "Babble", true, "Gibberish voice whenever the cat talks.");
             DebugEvent = Config.Bind("Takeover", "DebugEvent", "", "Testing: force this event name every ~5 s. Leave empty.");
 
             try

@@ -17,6 +17,7 @@ namespace CursedBongo
         private ChaosEngine _chaos;
         private DesktopLayer _desk;
         private Takeover _takeover;
+        private ModSettingsMenu _menu;
         private bool _failed;
         private float _nextWaitLog;
 
@@ -44,14 +45,16 @@ namespace CursedBongo
                 }
 #endif
 
-                if (_panicKey.Update(Win32.IsKeyDown(Plugin.PanicKey.Value)))
+                _menu?.Tick();
+                bool keysOk = _menu == null || !_menu.BlockHotkeys;
+                if (_panicKey.Update(keysOk && Win32.IsKeyDown(Plugin.PanicKey.Value)))
                 {
                     if (_show.Running) _show.Abort();
                     _chaos.Cancel();
                     _takeover.Panic();
                 }
 
-                if (_hotkey.Update(Win32.IsKeyDown(Plugin.Hotkey.Value))) ToggleNuclear();
+                if (_hotkey.Update(keysOk && Win32.IsKeyDown(Plugin.Hotkey.Value))) ToggleNuclear();
 
                 float dt = Time.unscaledDeltaTime;
                 _chaos.Paused = _show.Running;
@@ -78,6 +81,7 @@ namespace CursedBongo
         private void Build()
         {
             _guard.CaptureHome(_refs);
+            Sfx.Init(gameObject);
             var fx = new CursedFx(_refs, _guard);
             _desk = new DesktopLayer(this);
             _show = new PossessionShow(_refs, _guard, fx, this, _desk);
@@ -86,6 +90,7 @@ namespace CursedBongo
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
+            _menu = ModSettingsMenu.TryBuild();
         }
 
 #if DEBUG
@@ -102,6 +107,12 @@ namespace CursedBongo
             else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
             else if (cmd == "abort") _takeover.AbortCurrent();
             else if (cmd == "nuclear") ToggleNuclear();
+            else if (cmd == "dumpui") DevUiDump.Dump();
+            else if (cmd == "shot") StartCoroutine(DevUiDump.Shot());
+            else if (cmd.StartsWith("scroll ")) DevUiDump.Scroll(float.Parse(cmd.Substring(7).Trim(), System.Globalization.CultureInfo.InvariantCulture));
+            else if (cmd.StartsWith("click ")) DevUiDump.Click(cmd.Substring(6).Trim());
+            else if (cmd.StartsWith("settings ")) DevUiDump.OpenSettingsTab(int.Parse(cmd.Substring(9).Trim()));
+            else if (cmd.StartsWith("sound ")) Sfx.Play(cmd.Substring(6).Trim(), 1f, 0f);
             else if (cmd.StartsWith("event ")) _takeover.ForceNext(cmd.Substring(6).Trim());
             StartCoroutine(LogCatSoon());
         }
@@ -115,7 +126,7 @@ namespace CursedBongo
 
         private void OnApplicationQuit()
         {
-            try { _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
+            try { Sfx.StopAll(); _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
         }
     }
 }

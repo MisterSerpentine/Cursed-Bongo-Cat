@@ -128,6 +128,7 @@ namespace CursedBongo
             Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
             _current = ev;
             _eventStarted = _now;
+            Sfx.ForEvent(spec.Name);
             _c.HoldRendering();
             CaptureSpeech();
             var co = _c.Host.StartCoroutine(Wrap(ev));

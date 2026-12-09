@@ -16,6 +16,7 @@ namespace CursedBongo
         public static void Say(GameRefs r, string text)
         {
             r.Say(text);
+            Sfx.Speak(text);
             if (Allowed() && Gate.TryTakeSpeechSlot(Time.unscaledTime))
                 Try(() => SteamMultiplayer.SendSpeech(text));
         }

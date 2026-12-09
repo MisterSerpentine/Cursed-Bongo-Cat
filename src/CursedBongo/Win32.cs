@@ -54,7 +54,20 @@ namespace CursedBongo
             return (GetAsyncKeyState(vk) & 0x8000) != 0;
         }
 
-        private static int ToVirtualKey(KeyCode key)
+        /// <summary>Every key the hotkey settings accept, in menu order.</summary>
+        public static readonly KeyCode[] SupportedKeys = BuildSupported();
+
+        private static KeyCode[] BuildSupported()
+        {
+            var list = new System.Collections.Generic.List<KeyCode>();
+            for (var k = KeyCode.F1; k <= KeyCode.F12; k++) list.Add(k);
+            for (var k = KeyCode.A; k <= KeyCode.Z; k++) list.Add(k);
+            return list.ToArray();
+        }
+
+        public static bool IsVkDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
+
+        public static int ToVirtualKey(KeyCode key)
         {
             if (key >= KeyCode.F1 && key <= KeyCode.F12) return 0x70 + (key - KeyCode.F1);
             if (key >= KeyCode.A && key <= KeyCode.Z) return 0x41 + (key - KeyCode.A);

@@ -78,6 +78,7 @@ namespace CursedBongo
 
             float tps = _rage.TapsPerSecond;
             _fx.Punch(0.12f * Intensity);
+            if (Random.value < 0.002f * Intensity) Sfx.Play(SoundSynth.Fart, 0.8f, 5f); // the keyboard made it do that
             if (Random.value < 0.15f * Intensity) _fx.SetTilt(_fx.Root, Random.Range(-12f, 12f) * Intensity);
 
             if (tps > 5f)
@@ -128,6 +129,7 @@ namespace CursedBongo
         /// <summary>Stops whatever is running and puts the cat home (used when the nuclear show starts).</summary>
         public void Cancel()
         {
+            if (_stalking) Sfx.StopLoop();
             _stalking = false;
             _fx.Root.DOKill();
             ReleaseRender();
@@ -143,6 +145,7 @@ namespace CursedBongo
             _stalking = true;
             _stalkUntil = _now + 15f;
             PartyShare.Say(_r, Lines.Idle.Next());
+            Sfx.Loop(SoundSynth.Drone);
             HoldRender();
         }
 
@@ -156,12 +159,15 @@ namespace CursedBongo
             if (dist < 70f)
             {
                 // Reached the cursor: BOO.
+                Sfx.Play(SoundSynth.Boo, 1f, 0f);
                 PartyShare.Say(_r, "BOO");
                 _fx.Punch(0.6f);
                 _fx.Hearts(3);
                 StopStalking(caught: false);
                 return;
             }
+            // The heartbeat speeds up as it closes in on the cursor.
+            Sfx.Play(SoundSynth.Heartbeat, 0.9f, Mathf.Lerp(0.45f, 1.4f, Mathf.Clamp01(dist / 1200f)));
             root.position += d / dist * 35f * Intensity * dt;
             _fx.LookAtCursor(root, 35f, 0.2f);
         }
@@ -171,6 +177,7 @@ namespace CursedBongo
         private void StopStalking(bool caught)
         {
             _stalking = false;
+            Sfx.StopLoop();
             _nextStalk = _now + Random.Range(30f, 60f) / Intensity;
             if (caught) PartyShare.Say(_r, Lines.Caught.Next());
             var root = _fx.Root;

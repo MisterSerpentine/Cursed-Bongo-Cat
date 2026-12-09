@@ -39,6 +39,14 @@ cursor, and it makes rude comments about whatever app you're using.
 rainbow cat as wide as your desk → implode → 60-rocket boom → "what?" … "anyway". Press F9 again to stop
 it early.
 
+**It makes noises.** Every sound is synthesized by the mod, so no audio files ship: wet farts, screams that
+collapse into a demon groan, gibberish babble whenever it talks (shouting in CAPS, and sometimes something
+much deeper answers), a heartbeat that speeds up as it stalks your cursor over a low drone, a BOO stab,
+glitches, boings, an out-of-tune error ding, a meow that goes on too long and sinks into the floor, and a
+riser and a boom for F9. Sounds are local only (never sent to the party) and have their own volume, separate
+from the game's. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
+`heartbeat.wav`, …, see `SoundSynth.All`) in `BepInEx\plugins\CursedBongo\sounds`.
+
 **Party sharing**: in a *private or friends-only* lobby, the cat's lines and a pat on everyone's cat at the
 climax are sent to the party, so friends without the mod see some of it. Never in public lobbies.
 
@@ -60,6 +68,9 @@ mouse button stops one.
 | **F10** | **panic**: stop whatever the cat is doing and pause it for 10 minutes |
 | F1 | the game's own reset if the cat gets stuck weird |
 
+**Settings menu:** everything below is also in the game itself: open the menu → Settings → **Cursed**. Hotkeys
+are picked by clicking the row and pressing a key. Changes save immediately; no restart needed.
+
 `BepInEx\config\com.cursedbongo.mod.cfg` (created on first start):
 
 | Setting | Default | |
@@ -71,6 +82,9 @@ mouse button stops one.
 | `MultiMonitor` | `Auto` | `Auto` roam all monitors (falls back to hopping), `HopOnly`, `Off` |
 | `RealWorldTricks` | `true` | mouse, window and Notepad tricks |
 | `PanicKey` | `F10` | |
+| `Sounds` | `true` | the cat's noises |
+| `Volume` | `0.6` | 0 to 1, separate from the game's volume |
+| `Babble` | `true` | gibberish voice whenever the cat talks |
 | `DebugEvent` | *(empty)* | testing: force one event by name every ~5 s |
 
 The cat's memory is in `BepInEx\config\CursedBongo.state.txt`. Delete it to make the cat forget you.
@@ -107,7 +121,7 @@ plugin into the game folder.
 ```powershell
 dotnet test tests/CursedBongo.Core.Tests               # monitor maths, director, memory, safety rules
 dotnet build src/CursedBongo -c Release                 # finds Bongo Cat in your Steam libraries
-pwsh -File scripts/package.ps1 -Version 2.0.0          # -> dist\CursedBongo-2.0.0.zip
+pwsh -File scripts/package.ps1 -Version 2.1.0          # -> dist\CursedBongo-2.1.0.zip
 ```
 
 The build finds Bongo Cat in any of your Steam libraries. If it can't (or you have a copy elsewhere), add
@@ -129,5 +143,7 @@ It compiles against the game's own stripped Unity DLLs, so anything Unity stripp
   - `ScreenGrab`: desktop snapshots
   - `ChaosEngine`: typing reactions, stalker, chatter
   - `PossessionShow`: F9
+  - `Sfx`: plays the synthesized sounds (`Core/SoundSynth` makes them)
+  - `ModSettingsMenu`: the Cursed tab in the game's settings, built from copies of the game's own rows
 - `tests/`: xUnit tests for Core
 - `docs/`: designs and plans
