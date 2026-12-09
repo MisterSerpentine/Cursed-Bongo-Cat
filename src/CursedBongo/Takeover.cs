@@ -50,6 +50,7 @@ namespace CursedBongo
         {
             _c = ctx;
             _byName = catalog.ToDictionary(e => e.Spec.Name);
+            Catalog = catalog;
             _director = new Director(catalog.Select(e => e.Spec).ToList(), new System.Random());
             _memoryPath = memoryPath;
 
@@ -76,7 +77,7 @@ namespace CursedBongo
             // A friend's trigger runs even with the takeover off or at level 0 (the user decided that), so a running
             // event is supervised whatever the settings say; only the cat's own events stop when it's switched off.
             bool on = Plugin.Takeover.Value && Plugin.Chaos.Level > 0;
-            if (!on && Running && !CurrentIsRemote) AbortCurrent();
+            if (!on && Running && !_exempt) AbortCurrent();
             if (!on && !Running) return;
 
             if (on)
@@ -142,22 +143,24 @@ namespace CursedBongo
 
             // The level's tier floor only changes what the director may pick: the meter (and the peak the cat
             // remembers for next session) stays its own value.
-            var spec = _director.Pick(_now, p.EffectiveTier(_meter.Tier), a, forced, p.RareScale);
+            var spec = _director.Pick(_now, EffectiveTier, a, forced, p.RareScale);
             bool debugging = !string.IsNullOrEmpty(Plugin.DebugEvent.Value);
-            _nextEvent = _now + (debugging ? 5f : _director.NextGap(_meter.Value, _c.Intensity) * p.GapScale);
+            _nextEvent = _now + (debugging ? 5f : _director.NextGap(_meter.Value, _c.Intensity) * p.GapScale * DevGapScale);
             if (spec == null || !_byName.TryGetValue(spec.Name, out var ev)) return;
 
             _director.Record(spec, _now);
             _meter.Add(ControlMeter.EventBump);
             _c.Memory.Seen.Add(spec.Name);
             Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
-            Launch(ev, false);
+            Launch(ev, false, false);
         }
 
-        private void Launch(CatEvent ev, bool remote)
+        /// <param name="exempt">Keeps running with the takeover off (friends' triggers and dev runs).</param>
+        private void Launch(CatEvent ev, bool remote, bool exempt)
         {
             _current = ev;
             CurrentIsRemote = remote;
+            _exempt = exempt;
             _eventStarted = _now;
             Sfx.ForEvent(ev.Spec.Name);
             _c.HoldRendering();
@@ -177,7 +180,51 @@ namespace CursedBongo
             _c.Desk.Refresh();
             _director.Record(ev.Spec, _now);
             Plugin.Log.LogInfo($"takeover: remote {ev.Spec.Name}");
-            Launch(ev, true);
+            Launch(ev, true, true);
+        }
+
+        // ---------------- dev hooks (plain members; only the dev menu sets them) ----------------
+
+        private bool _exempt;
+
+        /// <summary>Dev: replaces the level's effective tier when 1-3 (0 = off).</summary>
+        public int DevTierOverride;
+
+        /// <summary>Dev: multiplier on the gap between the cat's own events.</summary>
+        public float DevGapScale = 1f;
+
+        public bool IgnoreCooldowns { get => _director.IgnoreCooldowns; set => _director.IgnoreCooldowns = value; }
+        public CatEvent Current => _current;
+        public float NextEventIn => Math.Max(0f, _nextEvent - _now);
+        public IReadOnlyList<string> History => _director.History;
+        public int MeterTier => _meter.Tier;
+        public int EffectiveTier => DevTierOverride > 0 ? DevTierOverride : Plugin.Chaos.EffectiveTier(_meter.Tier);
+        public IReadOnlyList<CatEvent> Catalog { get; private set; }
+        public SessionState Memory => _c.Memory;
+        public float CooldownLeft(CatEvent ev) => _director.CooldownLeft(ev.Spec, _now);
+        public void SetControl(float v) => _meter.Set(v);
+
+        /// <summary>Dev: sets the peak the cat remembers for next session (SaveMemory writes the session peak).</summary>
+        public void SetPeak(float v) { _sessionPeak = v; _c.Memory.LastPeak = v; }
+
+        /// <summary>
+        /// Dev: runs an event right now as the cat's own idea, ignoring tier, cooldown and the gap (but not what this
+        /// PC can do). Returns null, or why it can't.
+        /// </summary>
+        public string RunNow(string name)
+        {
+            var ev = Find(name);
+            if (ev == null) return "unknown event";
+            AbortCurrent();
+            _c.Desk.Refresh();
+            var a = CurrentAbilities();
+            if (!Director.NeedsMet(ev.Spec.Needs, a)) return "needs " + ev.Spec.Needs;
+            _director.Record(ev.Spec, _now);
+            _meter.Add(ControlMeter.EventBump);
+            _c.Memory.Seen.Add(ev.Spec.Name);
+            Plugin.Log.LogInfo($"takeover: dev {ev.Spec.Name}");
+            Launch(ev, false, true);
+            return null;
         }
 
         public CatEvent Find(string name) => name != null && _byName.TryGetValue(name, out var ev) ? ev : null;
@@ -238,6 +285,7 @@ namespace CursedBongo
             _running = null;
             _current = null;
             CurrentIsRemote = false;
+            _exempt = false;
         }
 
         /// <summary>Stops the running event (if any) and puts everything back.</summary>
@@ -247,6 +295,7 @@ namespace CursedBongo
             _running = null;
             _current = null;
             CurrentIsRemote = false;
+            _exempt = false;
             _c.CleanUp();
         }
 

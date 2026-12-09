@@ -121,6 +121,31 @@ namespace CursedBongo
             if (PartyProtocol.TryDecode(message, out ModCue cue)) Apply(cue, friendCat);
         }
 
+#if DEVMENU
+        /// <summary>Dev: asks modded friends' cats (one, or 0 = everyone) to run an event. Their copy decides.</summary>
+        public void SendTrigger(string eventName, ulong target)
+        {
+            try
+            {
+                var lobby = LobbyData.Current;
+                if (!lobby.IsValid || lobby.MemberCount < 2 || !PartyShare.Allowed()) { LastSend = "not in a lobby you can share to"; return; }
+                if (!_outbound.Allow(0, Time.unscaledTime)) { LastSend = "slow down (send limit)"; return; }
+                lobby.SendChatMessage(PartyProtocol.ToJson(PartyProtocol.Channel, PartyProtocol.EncodeTrigger(eventName, target)));
+                LastSend = $"sent {eventName} to {(target == 0 ? "everyone" : target.ToString())}";
+            }
+            catch (Exception e) { LastSend = "failed: " + e.Message; Plugin.Log.LogWarning($"modlink: send trigger failed: {e.Message}"); }
+        }
+
+        public string LastSend { get; private set; } = "";
+
+        /// <summary>Dev: pretends a modded friend (fake id) sent this message, through the real dispatch.</summary>
+        public void SimulateReceive(string message, ulong fakeSender = 1)
+        {
+            Plugin.Log.LogInfo($"dev: simulated {message}");
+            Dispatch(message, fakeSender, null);
+        }
+#endif
+
         /// <summary>The last trigger received and what happened to it (shown in the dev menu).</summary>
         public string LastTrigger { get; private set; } = "none yet";
 

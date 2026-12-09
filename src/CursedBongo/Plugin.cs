@@ -11,6 +11,7 @@ namespace CursedBongo
     public class Plugin : BaseUnityPlugin
     {
         public static ManualLogSource Log;
+        public static ConfigFile Cfg;
         public static ConfigEntry<KeyCode> Hotkey;
         public static ConfigEntry<int> ChaosLevel;
 
@@ -35,6 +36,7 @@ namespace CursedBongo
         private void Awake()
         {
             Log = Logger;
+            Cfg = Config;
             Hotkey = Config.Bind("General", "Hotkey", KeyCode.F9, "Starts (or aborts) the nuclear Possession. F1-F12 or A-Z.");
             ChaosLevel = Config.Bind("General", "ChaosLevel", 3,
                 new ConfigDescription("Always-on chaos. 0 = off (F9 still works), 1 = mild, 2 = spicy, 3 = unhinged, 4 = feral, 5 = possessed.",

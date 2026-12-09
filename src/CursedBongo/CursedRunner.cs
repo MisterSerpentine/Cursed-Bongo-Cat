@@ -22,6 +22,9 @@ namespace CursedBongo
         private ModLink _link;
         private RoamController _roam;
         private RealTricks _real;
+#if DEVMENU
+        private DevMenu _dev;
+#endif
         private readonly ChestAutoOpener _chests = new ChestAutoOpener();
         private bool _failed;
         private float _nextWaitLog;
@@ -51,6 +54,9 @@ namespace CursedBongo
 #endif
 
                 _menu?.Tick();
+#if DEVMENU
+                _dev?.Tick();
+#endif
                 bool keysOk = _menu == null || !_menu.BlockHotkeys;
                 if (_panicKey.Update(keysOk && Win32.IsKeyDown(Plugin.PanicKey.Value)))
                 {
@@ -134,6 +140,10 @@ namespace CursedBongo
             _link = new ModLink(_refs, fx, () => _show.Running || _takeover.Running);
             _link.Trigger = OnFriendTrigger;
             PartyShare.Link = _link;
+#if DEVMENU
+            _dev = new DevMenu(new DevMenuDeps { Takeover = _takeover, Show = _show, Chaos = _chaos, Link = _link, Refs = _refs, Desk = _desk });
+            Plugin.Log.LogInfo("dev: dev build, menu available");
+#endif
         }
 
 #if DEBUG

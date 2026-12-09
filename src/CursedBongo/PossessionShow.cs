@@ -61,9 +61,10 @@ namespace CursedBongo
             }
         }
 
-        public void Start()
+        /// <param name="from">Dev: start partway through, at this act.</param>
+        public void Start(Act from = Act.Ramp)
         {
-            _t = 0f; _act = (Act)(-1);
+            _t = ShowTimeline.ActStart(from); _act = (Act)(-1);
             _nextTap = _nextRocket = _nextMutate = _nextLine = _nextClone = _nextPat = 0f;
             _mutateIndex = 0; _spin = 0f;
             _imploded = _boomed = _saidWhat = _saidAnyway = _tappedInnocent = false;
