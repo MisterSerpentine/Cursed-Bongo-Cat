@@ -42,8 +42,11 @@ namespace CursedBongo
             { "Flip", SoundSynth.Whoosh }, { "Eaten", SoundSynth.Splat }, { "TheCatLeaves", SoundSynth.Meow },
             { "WrongCat", SoundSynth.Meow }, { "MemoryCallback", SoundSynth.Whisper },
             { "Toasts", SoundSynth.Ding }, { "NotResponding", SoundSynth.Glitch }, { "FakeUpdate", SoundSynth.Ding },
-            { "Captcha", SoundSynth.Ding }, { "Hacker", SoundSynth.Static },
+            { "Captcha", SoundSynth.Ding }, { "Hacker", SoundSynth.Static }, { "WrongClock", SoundSynth.Tick },
         };
+
+        /// <summary>The ghost's echoing voice: every line it says (babble or speech) gets repeats.</summary>
+        public static volatile bool Echo;
 
         private static bool On => !_broken && _out != null && Plugin.Sounds.Value && Plugin.Volume.Value > 0.001f;
 
@@ -95,7 +98,11 @@ namespace CursedBongo
             float now = Time.unscaledTime;
             if (LastPlayed.TryGetValue("babble", out float last) && now - last < 0.3f) return;
             LastPlayed["babble"] = now;
-            try { Mix.Play(SoundSynth.Babble(text, Rng.Next(), voice), 0.7f); }
+            try
+            {
+                var s = SoundSynth.Babble(text, Rng.Next(), voice);
+                Mix.Play(Echo ? SoundSynth.Echo(s) : s, 0.7f);
+            }
             catch (Exception e) { Fail(e); }
         }
 
@@ -124,7 +131,7 @@ namespace CursedBongo
         internal static void PlayRaw(float[] samples, float gain)
         {
             if (!On || samples == null) return;
-            Mix.Play(samples, gain);
+            Mix.Play(Echo ? SoundSynth.Echo(samples) : samples, gain);
         }
 
         public static void StopAll()

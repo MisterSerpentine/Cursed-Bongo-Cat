@@ -19,6 +19,7 @@ namespace CursedBongo
         public ModLink Link;
         public GameRefs Refs;
         public DesktopLayer Desk;
+        public AmbientLayer Ambient;
     }
 
     /// <summary>
@@ -69,6 +70,7 @@ namespace CursedBongo
             AddTab("Settings", DrawSettings);
             AddTab("Party", DrawParty);
             AddTab("Simulate", DrawSimulate);
+            AddTab("Ambient", DrawAmbient);
         }
 
         public void AddTab(string title, Action draw) => _tabs.Add((title, draw));
@@ -317,6 +319,33 @@ namespace CursedBongo
                     _d.Show.Start(act);
                 });
             Button("Stop", () => _d.Show.Abort());
+        }
+
+        private void DrawAmbient()
+        {
+            var a = _d.Ambient;
+            if (a == null) { Label("ambient layer missing"); return; }
+            Label("running: " + string.Join(", ", a.Running.ToArray()) + (a.Blocked() ? "   (blocked: F10 / takeover off / level 0 / fullscreen)" : ""));
+            foreach (var spec in AmbientLayer.Specs)
+            {
+                var name = spec.Name;
+                BeginRow();
+                Label(name);
+                Button("start", () => Flash(a.Start(name) ? name + " started" : name + " already running"));
+                Button("stop", () => a.Stop(name));
+                EndRow();
+            }
+            BeginRow();
+            Button("stop all", a.StopAll);
+            Label($"speed x{AmbientLayer.DevSpeed:0}");
+            Button("x1", () => AmbientLayer.DevSpeed = 1f);
+            Button("x20", () => AmbientLayer.DevSpeed = 20f);
+            Button("x200", () => AmbientLayer.DevSpeed = 200f);
+            EndRow();
+            Label("subliminal frame (one frame, blink and you miss it):");
+            var names = new string[a.VariantCount];
+            for (int i = 0; i < names.Length; i++) names[i] = a.VariantName(i);
+            Choice(names, -1, i => a.Subliminal(i), 4);
         }
 
         private void DrawSound()

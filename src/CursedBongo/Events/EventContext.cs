@@ -17,6 +17,7 @@ namespace CursedBongo
         public SessionState Memory;
         public Fakes Fakes;
         public RealTricks Real;
+        public AmbientLayer Ambient;
 
         /// <summary>Unscaled times of the most recent cat taps (newest last), for Mimic.</summary>
         public readonly List<float> RecentTaps = new List<float>();

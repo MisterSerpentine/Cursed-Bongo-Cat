@@ -33,6 +33,14 @@ quit. It gets bolder the longer you use it:
   cat spanning your whole desk, a letter in Notepad, draws hearts with your cursor, makes your windows
   dance, and your desktop **melts**, **shatters**, **flips upside down** or gets **eaten**
 - **Rare**: about 1 in 100. You'll know.
+- **Gaslighting** (from Spicy up): every taskbar clock shows the wrong time for 20 seconds, and the cat
+  fakes its own death (flatline, a tombstone) and comes back as a ghost for a few minutes.
+
+**Quiet, in the background** (from Spicy up; Feral and Possessed run several at once): over half an hour the
+cat slowly turns, shifts colour and changes size, never more than 1% a minute, then snaps back. Sometimes
+there were always two cats, until you get close to the second one. And very rarely, for a single frame, the
+cat isn't quite a cat. Drop your own `.png` files in `BepInEx\plugins\CursedBongo\subliminal` to add to
+those frames.
 
 It remembers you between sessions: it starts each day a bit bolder, greets you, and some things only
 happen after a few sessions. It never repeats one of its last 8 tricks.
@@ -88,7 +96,8 @@ It's chaos, not malware. Real windows are only nudged (at most 200 px) and alway
 never closes, minimises or types into anything, never clicks, and never changes files, settings, the
 registry or your wallpaper. It writes only to `%TEMP%\CursedBongo` (the Notepad letter, and each spoken
 line's sound, deleted right after it's read) and the cat's memory in `BepInEx\config\CursedBongo.state.txt`.
-Fake updates, CAPTCHAs, notifications and terminals are drawn by the cat, never real Windows dialogs, and
+The wrong taskbar clock only reads where your taskbar is and draws over it; it never touches the real
+clock. Fake updates, CAPTCHAs, notifications, terminals and tombstones are drawn by the cat, never real Windows dialogs, and
 each ends on its own within 30 seconds, on F10, or when you click it. Desktop snapshots
 for the melt effects are never saved: they stay in memory and are wiped right after the effect. It pauses while a
 fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a

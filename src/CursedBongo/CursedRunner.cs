@@ -22,6 +22,9 @@ namespace CursedBongo
         private ModLink _link;
         private RoamController _roam;
         private RealTricks _real;
+        private AmbientLayer _ambient;
+        private bool _fullscreen;
+        private float _nextFullscreenCheck;
 #if DEVMENU
         private DevMenu _dev;
 #endif
@@ -63,6 +66,7 @@ namespace CursedBongo
                     if (_show.Running) _show.Abort();
                     _chaos.Cancel();
                     _takeover.Panic();
+                    _ambient.StopAll();
                     _desk.ReturnHomeNow(); // roaming waits out the pause at home
                 }
 
@@ -77,11 +81,18 @@ namespace CursedBongo
                 _show.Tick(dt);
                 _chaos.Tick(dt);
                 _takeover.Tick(dt, _chaos.Raging);
+                if (Time.unscaledTime >= _nextFullscreenCheck)
+                {
+                    _nextFullscreenCheck = Time.unscaledTime + 1f;
+                    _fullscreen = _real.IsForegroundFullscreen();
+                }
+                _ambient.Tick(dt);
             }
             catch (Exception e)
             {
                 // One bad frame shouldn't spam the log every frame: log, restore, and go dormant.
                 Plugin.Log.LogError($"CursedBongo crashed, disabling until restart: {e}");
+                try { _ambient?.KillAll(); } catch { }
                 try { _takeover?.AbortCurrent(); _takeover?.SaveMemory(); } catch { }
                 try { _desk?.ReturnHomeNow(); _guard.Restore(_refs); } catch { }
                 _failed = true;
@@ -131,6 +142,10 @@ namespace CursedBongo
             _show = new PossessionShow(_refs, _guard, fx, this, _desk);
             _chaos = new ChaosEngine(_refs, _guard, fx, this);
             var ctx = new EventContext { R = _refs, G = _guard, Fx = fx, Desk = _desk, Host = this, Fakes = new Fakes(_refs), Real = _real = new RealTricks(_desk) };
+            // Ambient fakes (subliminal frames) get their own Fakes, so an event's clean-up never wipes them.
+            ctx.Ambient = _ambient = new AmbientLayer(_refs, _guard, _desk, new Fakes(_refs), this,
+                busy: () => _takeover.Running || _show.Running || _chaos.Stalking || _chaos.Raging,
+                blocked: () => _takeover.Panicked || !Plugin.Takeover.Value || Plugin.Chaos.Level <= 0 || _fullscreen);
             _takeover = new Takeover(ctx, EventCatalog.All, Path.Combine(Paths.ConfigPath, "CursedBongo.state.txt"));
             _takeover.Blocked = () => _show.Running || _chaos.Stalking;
             _chaos.Busy = () => _takeover.Running;
@@ -141,7 +156,7 @@ namespace CursedBongo
             _link.Trigger = OnFriendTrigger;
             PartyShare.Link = _link;
 #if DEVMENU
-            _dev = new DevMenu(new DevMenuDeps { Takeover = _takeover, Show = _show, Chaos = _chaos, Link = _link, Refs = _refs, Desk = _desk });
+            _dev = new DevMenu(new DevMenuDeps { Takeover = _takeover, Show = _show, Chaos = _chaos, Link = _link, Refs = _refs, Desk = _desk, Ambient = _ambient });
             Plugin.Log.LogInfo("dev: dev build, menu available");
 #endif
         }
@@ -157,7 +172,7 @@ namespace CursedBongo
             else if (cmd == "unstretch") _desk.Unstretch();
             else if (cmd == "hop") { _desk.Refresh(); if (!_desk.HopTo((_desk.CurrentMonitor + 1) % _desk.Layout.Monitors.Count)) _desk.HopHome(); }
             else if (cmd == "home") _desk.HopHome();
-            else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); }
+            else if (cmd == "panic") { _chaos.Cancel(); _takeover.Panic(); _ambient.StopAll(); }
             else if (cmd == "abort") _takeover.AbortCurrent();
             else if (cmd == "nuclear") ToggleNuclear();
             else if (cmd == "dumpui") DevUiDump.Dump();
@@ -181,6 +196,7 @@ namespace CursedBongo
         private void OnApplicationQuit()
         {
             try { _link?.Dispose(); } catch { }
+            try { _ambient?.KillAll(); } catch { }
             try { Sfx.StopAll(); _show?.Abort(); _chaos?.Cancel(); _takeover?.AbortCurrent(); _takeover?.SaveMemory(); _desk?.ReturnHomeNow(); } catch { }
             Sfx.Shutdown();
         }

@@ -17,13 +17,13 @@ namespace CursedBongo.Core
         public const string Fart = "fart", Scream = "scream", Boing = "boing", Boo = "boo", Heartbeat = "heartbeat",
             Drone = "drone", Glitch = "glitch", Rocket = "rocket", Pop = "pop", Boom = "boom", Laugh = "laugh",
             Meow = "meow", Ding = "ding", Static = "static", Splat = "splat", Creak = "creak", Whoosh = "whoosh",
-            Riser = "riser", Whisper = "whisper", Squeak = "squeak";
+            Riser = "riser", Whisper = "whisper", Squeak = "squeak", Flatline = "flatline", Tick = "tick";
 
         /// <summary>All fixed sounds (babble is generated per line of speech).</summary>
         public static readonly string[] All =
         {
             Fart, Scream, Boing, Boo, Heartbeat, Drone, Glitch, Rocket, Pop, Boom, Laugh, Meow, Ding, Static, Splat,
-            Creak, Whoosh, Riser, Whisper, Squeak,
+            Creak, Whoosh, Riser, Whisper, Squeak, Flatline, Tick,
         };
 
         public static float[] Make(string name, int seed)
@@ -51,6 +51,8 @@ namespace CursedBongo.Core
                 case Riser: return MakeRiser(rng);
                 case Whisper: return MakeWhisper(rng);
                 case Squeak: return MakeSqueak(rng);
+                case Flatline: return MakeFlatline(rng);
+                case Tick: return MakeTick(rng);
                 default: throw new ArgumentException("unknown sound " + name, nameof(name));
             }
         }
@@ -478,6 +480,49 @@ namespace CursedBongo.Core
         private static float Lerp(float a, float b, float t) => a + (b - a) * t;
         private static float Clamp(float v, float lo, float hi) => v < lo ? lo : v > hi ? hi : v;
         private static int Clamp(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
+
+        /// <summary>A heart monitor: three beeps, then one long flat tone.</summary>
+        private static float[] MakeFlatline(Random rng)
+        {
+            var b = new Buf(4.2f);
+            double ph = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)Rate;
+                bool on = t >= 1.6f || (t % 0.55f) < 0.12f;
+                ph += 1000.0 / Rate;
+                float tail = t > 3.6f ? (4.2f - t) / 0.6f : 1f;
+                if (on) b.Add(i, (float)Math.Sin(ph * 6.283) * 0.5f * tail);
+            }
+            return b.Done();
+        }
+
+        /// <summary>One dry clock tick.</summary>
+        private static float[] MakeTick(Random rng)
+        {
+            var b = new Buf(0.08f);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)b.Length;
+                b.Add(i, ((float)rng.NextDouble() * 2f - 1f) * (float)Math.Exp(-t * 40) + (float)Math.Sin(i * 6.283 * 3200.0 / Rate) * (float)Math.Exp(-t * 25) * 0.6f);
+            }
+            return b.Done();
+        }
+
+        /// <summary>The ghost's voice: the sound plus three fading repeats, 0.18 s apart.</summary>
+        public static float[] Echo(float[] s, float delaySeconds = 0.18f, float decay = 0.45f, int taps = 3)
+        {
+            if (s == null || s.Length == 0) return s;
+            int d = Math.Max(1, (int)(Rate * delaySeconds));
+            var o = new float[s.Length + d * taps];
+            float g = 1f;
+            for (int k = 0; k <= taps; k++, g *= decay)
+                for (int i = 0; i < s.Length; i++) o[i + k * d] += s[i] * g;
+            float peak = 0f;
+            foreach (var x in o) peak = Math.Max(peak, Math.Abs(x));
+            if (peak > 0.95f) for (int i = 0; i < o.Length; i++) o[i] *= 0.95f / peak;
+            return o;
+        }
 
         private sealed class Buf
         {

@@ -70,6 +70,12 @@ namespace CursedBongo
             foreach (var (img, color) in _colors) if (img) img.color = new Color(1f - color.r, 1f - color.g, 1f - color.b, color.a);
         }
 
+        /// <summary>Every part of the cat in its home colour multiplied by <paramref name="mul"/> (white = home).</summary>
+        public void TintHome(Color mul)
+        {
+            foreach (var (img, color) in _colors) if (img) img.color = color * mul;
+        }
+
         public void TintAll(Color c)
         {
             foreach (var (img, _) in _colors) if (img) img.color = c;
