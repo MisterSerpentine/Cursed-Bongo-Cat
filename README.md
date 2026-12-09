@@ -22,10 +22,12 @@ quit. It gets bolder the longer you use it:
 
 - **Twitchy** (from the start): long cat, pancake, fat, tiny, upside down, rainbow, teleport, clones,
   farts, drum solos, spinning, vibrating, flickering, staring at you, copying your typing, a fake second
-  cursor, peeking in from the screen edge, whispers
+  cursor, peeking in from the screen edge, whispers, fake Windows notifications, and "Bongo Cat (Not
+  Responding)" (it greys out and ignores your keys, then snaps back drumming)
 - **Bold** (after ~10 min): escapes across every monitor, hopscotches from screen to screen, peekaboo,
   a clone on every monitor, conga lines, bouncing along your taskbars, cat rain, a fake error popup whose
-  OK button runs away, alarming fake progress bars, kidnaps your mouse cursor, bullies the window you're
+  OK button runs away, alarming fake progress bars, a fake "Installing Cat 2.0" update that reaches 404%, a
+  CAPTCHA where every square is the cat and Verify runs away, a hacker terminal, kidnaps your mouse cursor, bullies the window you're
   using
 - **Takeover** (after ~25 min): fake blue screen on every monitor, a ransom note for your pets, a giant
   cat spanning your whole desk, a letter in Notepad, draws hearts with your cursor, makes your windows
@@ -46,7 +48,8 @@ it early.
 collapse into a demon groan, gibberish babble whenever it talks (shouting in CAPS, and sometimes something
 much deeper answers), a heartbeat that speeds up as it stalks your cursor over a low drone, a BOO stab,
 glitches, boings, an out-of-tune error ding, a meow that goes on too long and sinks into the floor, and a
-riser and a boom for F9. Sounds are local only (never sent to the party). Bongo Cat itself has no sound (its
+riser and a boom for F9. It can also **talk out loud** with the Windows text-to-speech voice: by default
+about 1 in 4 of its lines (the `Voice` setting). Sounds are local only (never sent to the party). Bongo Cat itself has no sound (its
 Unity audio engine is switched off), so the mod plays through Windows directly: use the volume slider in the
 Cursed settings tab, or "Bongo Cat" in the Windows volume mixer. To replace one, put a `.wav` named after it (`fart.wav`, `scream.wav`, `boo.wav`, `drone.wav`,
 `heartbeat.wav`, …, see `SoundSynth.All`) in `BepInEx\plugins\CursedBongo\sounds`.
@@ -81,8 +84,10 @@ pets exactly like a click. Automating chests may break the game's rules, so it's
 
 It's chaos, not malware. Real windows are only nudged (at most 200 px) and always put back exactly. It
 never closes, minimises or types into anything, never clicks, and never changes files, settings, the
-registry or your wallpaper. It writes only two small text files: the Notepad letter in
-`%TEMP%\CursedBongo` and the cat's memory in `BepInEx\config\CursedBongo.state.txt`. Desktop snapshots
+registry or your wallpaper. It writes only to `%TEMP%\CursedBongo` (the Notepad letter, and each spoken
+line's sound, deleted right after it's read) and the cat's memory in `BepInEx\config\CursedBongo.state.txt`.
+Fake updates, CAPTCHAs, notifications and terminals are drawn by the cat, never real Windows dialogs, and
+each ends on its own within 30 seconds, on F10, or when you click it. Desktop snapshots
 for the melt effects are never saved: they stay in memory and are wiped right after the effect. It pauses while a
 fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a
 mouse button stops one.
@@ -114,7 +119,7 @@ are picked by clicking the row and pressing a key. Changes save immediately; no 
 | `PanicKey` | `F10` | |
 | `Sounds` | `true` | the cat's noises |
 | `Volume` | `0.6` | 0 to 1, separate from the game's volume |
-| `Babble` | `true` | gibberish voice whenever the cat talks |
+| `Voice` | `Mixed` | how it talks: `Babble` gibberish, `Speech` the Windows voice, `Mixed` about 1 in 4 lines spoken, `Off`. Speech falls back to gibberish if no voice is installed. Replaces `Babble` (`Babble = false` becomes `Off`) |
 | `DebugEvent` | *(empty)* | testing: force one event by name every ~5 s |
 
 The cat's memory is in `BepInEx\config\CursedBongo.state.txt`. Delete it to make the cat forget you.
