@@ -13,6 +13,7 @@ namespace CursedBongo
                 .Concat(ScreenEvents.All)
                 .Concat(GaslightEvents.All)
                 .Concat(WindowEvents.All)
+                .Concat(MetaEvents.All)
                 .Concat(RareEvents.All)
                 .ToList();
     }

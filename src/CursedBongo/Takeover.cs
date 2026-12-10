@@ -278,9 +278,13 @@ namespace CursedBongo
             Finish(ev);
         }
 
+        /// <summary>An event ran to its end (not aborted).</summary>
+        public Action<CatEvent> Completed;
+
         private void Finish(CatEvent ev)
         {
             if (_current != ev) return; // already aborted and cleaned up
+            try { Completed?.Invoke(ev); } catch (Exception e) { Plugin.Log.LogWarning($"takeover: completed hook failed: {e.Message}"); }
             _c.CleanUp();
             _running = null;
             _current = null;

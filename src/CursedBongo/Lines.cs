@@ -147,6 +147,28 @@ namespace CursedBongo
             .Replace(" 1 minutes", " 1 minute");
 
         /// <summary>The Notepad letter, personalised with what the cat remembers.</summary>
+        /// <summary>What every cat in a hivemind says at once. Index chosen by the shared seed, so keep the order stable.</summary>
+        public static readonly string[] Hive =
+        {
+            "we are one", "WE SEE YOU", "join us", "the bongos demand tribute", "we are many. we are cat",
+            "resistance is futile", "one of us. one of us", "the hive hungers",
+        };
+
+        /// <summary>A dated, passive-aggressive diary entry about being ignored for `minutes` minutes.</summary>
+        public static string Diary(SessionState m, int minutes)
+        {
+            const string NL = "\r\n";
+            return System.DateTime.Now.ToString("dddd d MMMM yyyy, HH:mm", System.Globalization.CultureInfo.InvariantCulture) + NL
+                + $"dear diary. the human has ignored me for {minutes} minutes. " + Pick(
+                    "i sat very still. nobody noticed.",
+                    "i drummed a little. quietly. for nobody.",
+                    "i counted the pixels on the screen. there are a lot.",
+                    "i think they have another cat.",
+                    "i am fine. i am totally fine.") + " "
+                + Pick("tomorrow i will be louder.", "i will remember this.", "they'll be sorry.", "maybe they're just busy. (they aren't.)",
+                       "i forgive them. (i don't.)") + NL + NL;
+        }
+
         public static string Letter(SessionState m)
         {
             const string NL = "\n";

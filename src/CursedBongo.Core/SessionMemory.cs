@@ -13,6 +13,9 @@ namespace CursedBongo.Core
         public double TotalMinutes;
         public float LastPeak;
         public HashSet<string> Seen = new HashSet<string>();
+
+        /// <summary>What it judges you on. Counts only, kept on this PC, never shared.</summary>
+        public JudgeStats Judge = new JudgeStats();
     }
 
     /// <summary>Plain key=value file. Missing or corrupt files give a fresh state; loading never throws.</summary>
@@ -37,6 +40,7 @@ namespace CursedBongo.Core
                         case "minutes": if (double.TryParse(val, NumberStyles.Float, Inv, out var m) && m >= 0) s.TotalMinutes = m; break;
                         case "peak": if (float.TryParse(val, NumberStyles.Float, Inv, out var p) && p >= 0 && p <= 100) s.LastPeak = p; break;
                         case "seen": foreach (var e in val.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0)) s.Seen.Add(e); break;
+                        default: s.Judge.Read(key, val); break;
                     }
                 }
             }
@@ -52,7 +56,7 @@ namespace CursedBongo.Core
                 "minutes=" + s.TotalMinutes.ToString("0.##", Inv),
                 "peak=" + s.LastPeak.ToString("0.##", Inv),
                 "seen=" + string.Join(",", s.Seen),
-            });
+            }.Concat(s.Judge.Write()));
         }
 
         public static float StartingControl(SessionState s) => 0.3f * s.LastPeak;

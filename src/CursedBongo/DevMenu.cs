@@ -20,6 +20,8 @@ namespace CursedBongo
         public GameRefs Refs;
         public DesktopLayer Desk;
         public AmbientLayer Ambient;
+        public PartyPlay Party;
+        public Judge Judge;
     }
 
     /// <summary>
@@ -388,6 +390,20 @@ namespace CursedBongo
             });
             Button("save", () => { t.SaveMemory(); Flash("saved"); });
             EndRow();
+
+            var j = m.Judge;
+            Label($"judge: keys {j.Keys}  backspaces {j.Backspaces}  panics {j.Panics}  nukes {j.Nukes}  survived {j.Survived}");
+            Label($"top letter '{j.TopLetter()}'  longest idle {j.LongestIdle:0} min  grade {JudgeLines.Grade(j)}");
+            if (_d.Judge != null) Label($"this session {_d.Judge.SessionMinutes:0} min, ignored for {_d.Judge.IgnoredMinutes:0} min");
+            Label("achievements: " + (j.Achievements.Count == 0 ? "none" : string.Join(", ", j.Achievements)));
+            BeginRow();
+            Button("judge line", () => { var line = JudgeLines.Pick(j, new System.Random()); _d.Judge?.SayLocal(line ?? "nothing to judge yet"); });
+            Button("panics +10", () => j.Panics += 10);
+            Button("reset achievements", () => j.Achievements.Clear());
+            EndRow();
+            BeginRow();
+            foreach (var a in Achievements.All) { var ach = a; Button(ach.Id, () => _d.Judge?.DevToast(ach)); }
+            EndRow();
         }
 
         private void DrawSettings()
@@ -472,6 +488,17 @@ namespace CursedBongo
             BeginRow();
             Label("say:");
             foreach (var (name, pool) in Pools) Button(name, () => PartyShare.Say(_d.Refs, pool.Next()));
+            EndRow();
+            Label("party games (modded cats with triggers on): " + (_d.Party?.Status ?? "-"));
+            BeginRow();
+            Button("hot potato", () => { _d.Party?.StartPotato(); Flash(_d.Party?.Status); });
+            Button("cat fight", () => { _d.Party?.StartFight(); Flash(_d.Party?.Status); });
+            Button("hivemind", () =>
+            {
+                var ev = _d.Party?.StartHive(autonomous: false);
+                if (ev != null) _d.Takeover.RunNow(ev.Spec.Name);
+                Flash(_d.Party?.Status);
+            });
             EndRow();
             Label("possession cues:");
             CueButtons(cue => _d.Link.Send(cue));

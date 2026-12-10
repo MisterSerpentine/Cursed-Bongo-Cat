@@ -19,6 +19,9 @@ namespace CursedBongo.Core
         public int MinSessions { get; }
         private readonly bool _remoteSafe;
 
+        /// <summary>Optional: the event is only eligible while this says so (e.g. the diary needs you to ignore the cat).</summary>
+        public Func<bool> Ready { get; set; }
+
         /// <summary>A friend may trigger it: it only touches the cats and the game. Never true for real-world tricks.</summary>
         public bool RemoteSafe => _remoteSafe && !Needs.HasFlag(Needs.RealTricks);
 
@@ -66,7 +69,7 @@ namespace CursedBongo.Core
                 if (f != null) return f;
             }
 
-            var eligible = _catalog.Where(e => e.Tier <= tier && NeedsMet(e.Needs, a) && e.MinSessions <= a.Sessions && !OnCooldown(e, now)).ToList();
+            var eligible = _catalog.Where(e => e.Tier <= tier && NeedsMet(e.Needs, a) && e.MinSessions <= a.Sessions && !OnCooldown(e, now) && IsReady(e)).ToList();
             if (eligible.Count == 0) return null;
 
             var rares = eligible.Where(e => e.Rare).ToList();
@@ -98,6 +101,11 @@ namespace CursedBongo.Core
         /// <summary>Seconds until e may run again (0 when ready).</summary>
         public float CooldownLeft(EventSpec e, float now) =>
             _lastRun.TryGetValue(e.Name, out var t) ? Math.Max(0f, t + e.Cooldown - now) : 0f;
+
+        private static bool IsReady(EventSpec e)
+        {
+            try { return e.Ready == null || e.Ready(); } catch { return false; }
+        }
 
         public static bool NeedsMet(Needs n, Abilities a) =>
             (!n.HasFlag(Needs.MultiMonitor) || a.Monitors >= 2)

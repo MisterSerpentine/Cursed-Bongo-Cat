@@ -151,5 +151,27 @@ namespace CursedBongo
             }
             catch (Exception e) { Plugin.Log.LogWarning($"real: letter failed: {e.Message}"); return false; }
         }
+
+        /// <summary>
+        /// Appends a dated entry to %TEMP%\CursedBongo\diary.txt and opens it in Notepad, exactly like the letter
+        /// (same switch, same 30-minute limit shared with the letter).
+        /// </summary>
+        public bool OpenDiary(string entry)
+        {
+            if (!Enabled || Time.unscaledTime - _lastLetter < LetterCooldown) return false;
+            try
+            {
+                string dir = Path.Combine(Path.GetTempPath(), "CursedBongo");
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, "diary.txt");
+                if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) File.Delete(path); // never grows without end
+                File.AppendAllText(path, entry);
+                System.Diagnostics.Process.Start("notepad.exe", "\"" + path + "\"");
+                _lastLetter = Time.unscaledTime;
+                Plugin.Log.LogInfo("real: opened diary");
+                return true;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"real: diary failed: {e.Message}"); return false; }
+        }
     }
 }

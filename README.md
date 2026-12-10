@@ -44,6 +44,14 @@ there were always two cats, until you get close to the second one. And very rare
 cat isn't quite a cat. Drop your own `.png` files in `BepInEx\plugins\CursedBongo\subliminal` to add to
 those frames.
 
+**It judges you (3.0).** It keeps score: how often you press F10 and F9, how many keys you press, how many
+backspaces, how often each letter a–z is pressed, how long you've left it alone, and how many of its tricks
+you've survived. Only counts: it never knows what you typed or in which order. The tallies stay in its
+memory file on your PC and are **never sent to the party**: its rude remarks about them ("that's 47 panics.
+coward.") are shown on your screen only. You also get fake achievements ("Coward", "Touched Grass") and, after
+an hour, a performance review. Ignore it for 20 minutes and it writes about you in its diary
+(`%TEMP%\CursedBongo\diary.txt`), which it opens in Notepad like the letter.
+
 It remembers you between sessions: it starts each day a bit bolder, greets you, and some things only
 happen after a few sessions. It never repeats one of its last 8 tricks.
 
@@ -78,6 +86,15 @@ cat and inside the game, never your mouse, windows, Notepad or desktop, and at m
 seconds. They wait while F10 is active or a fullscreen game is in front. Your chaos level doesn't limit
 them; turn them off with **Friend triggers** in the Cursed tab (`FriendTriggers`).
 
+**Party games (3.0)**, for modded cats in a lobby whose owners have both `FriendEffects` and
+`FriendTriggers` on. Cats start them by themselves now and then (at most one per lobby every 10 minutes):
+- **Hot potato:** a cursed aura jumps from cat to cat, ticking. Whoever holds it when it runs out goes KABOOM.
+- **Hivemind:** every cat does the same trick at once and says the same thing.
+- **Cat fight:** two cats vanish into a cartoon dust cloud; the winner comes out big, the loser flat. The
+  result is posted once to the party, so friends without the mod see who won.
+
+Each screen only animates the cats on it; party games never touch anyone's mouse, windows or files.
+
 **Chaos levels (3.0):**
 
 | Level | | |
@@ -97,10 +114,11 @@ pets exactly like a click. Automating chests may break the game's rules, so it's
 It's chaos, not malware. Real windows are only nudged (at most 200 px) and always put back exactly. It
 never closes, minimises or types into anything, never clicks, and never changes files, settings, the
 registry or your wallpaper. It writes only to `%TEMP%\CursedBongo` (the Notepad letter, and each spoken
-line's sound, deleted right after it's read) and the cat's memory in `BepInEx\config\CursedBongo.state.txt`.
+line's sound, deleted right after it's read, and the cat's diary) and the cat's memory in `BepInEx\config\CursedBongo.state.txt`.
 The wrong taskbar clock only reads where your taskbar is and draws over it; it never touches the real
 clock. The platformer cat only reads where your windows are, and the caret sitter only reads where your
-text cursor is, never what you type. Fake updates, CAPTCHAs, notifications, terminals and tombstones are drawn by the cat, never real Windows dialogs, and
+text cursor is, never what you type. The judge counts key presses per letter, never what you typed, and
+keeps the counts to itself. Fake updates, CAPTCHAs, notifications, terminals and tombstones are drawn by the cat, never real Windows dialogs, and
 each ends on its own within 30 seconds, on F10, or when you click it. Desktop snapshots
 for the melt effects are never saved: they stay in memory and are wiped right after the effect. It pauses while a
 fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a
@@ -171,7 +189,7 @@ plugin into the game folder.
 ```powershell
 dotnet test tests/CursedBongo.Core.Tests               # monitor maths, director, memory, safety rules
 dotnet build src/CursedBongo -c Release                 # finds Bongo Cat in your Steam libraries
-pwsh -File scripts/package.ps1 -Version 2.2.0          # -> dist\CursedBongo-2.2.0.zip
+pwsh -File scripts/package.ps1 -Version 3.0.0          # -> dist\CursedBongo-3.0.0.zip
 ```
 
 The build finds Bongo Cat in any of your Steam libraries. If it can't (or you have a copy elsewhere), add

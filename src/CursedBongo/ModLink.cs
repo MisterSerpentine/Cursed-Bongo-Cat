@@ -31,6 +31,9 @@ namespace CursedBongo
         private float _nextMark, _nextHaunt;
         private bool _subscribed;
 
+        /// <summary>Party games (hot potato, hivemind, cat fight); null until the runner builds it.</summary>
+        public PartyPlay Party;
+
         /// <summary>Runs a friend's trigger: (event name, target SteamID or 0, sender SteamID) to the gate's verdict.</summary>
         public Func<string, ulong, ulong, TriggerVerdict> Trigger;
 
@@ -86,6 +89,20 @@ namespace CursedBongo
             catch (Exception e) { Plugin.Log.LogWarning($"modlink: send {cue} failed: {e.Message}"); }
         }
 
+        /// <summary>Sends one of this mod's own messages (party games). Ships in every build.</summary>
+        public bool SendRaw(string message)
+        {
+            try
+            {
+                var lobby = LobbyData.Current;
+                if (!lobby.IsValid || lobby.MemberCount < 2 || !PartyShare.Allowed()) return false;
+                if (!_outbound.Allow(0, Time.unscaledTime)) return false;
+                lobby.SendChatMessage(PartyProtocol.ToJson(PartyProtocol.Channel, message));
+                return true;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning($"modlink: send failed: {e.Message}"); return false; }
+        }
+
         // ---------------- receiving ----------------
 
         private void OnLobbyChatMsg(LobbyChatMsg msg)
@@ -100,6 +117,8 @@ namespace CursedBongo
                 ulong sender = msg.sender.id.m_SteamID;
                 if (sender == lobby.Me.user.id.m_SteamID || !lobby.IsAMember(msg.sender)) return;
                 if (LobbyMemberData.Get(lobby, msg.sender)[PartyProtocol.MemberKey] != PartyProtocol.MemberValue) return;
+                // Party games have their own limits (PartyPlay), not the trigger/cue ones.
+                if (PartyGames.IsPartyGame(message)) { Party?.Receive(message, sender); return; }
                 if (!_inbound.Allow(sender, Time.unscaledTime)) return;
 
                 MultiplayerLobbyReferences.GameplayInstances.TryGetValue(msg.sender, out var inst);
