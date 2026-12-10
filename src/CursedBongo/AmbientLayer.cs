@@ -313,7 +313,7 @@ namespace CursedBongo
             img.preserveAspect = false;
         }
 
-        private static Sprite Circle()
+        internal static Sprite Circle()
         {
             if (_circle) return _circle;
             const int n = 64;

@@ -23,12 +23,14 @@ quit. It gets bolder the longer you use it:
 - **Twitchy** (from the start): long cat, pancake, fat, tiny, upside down, rainbow, teleport, clones,
   farts, drum solos, spinning, vibrating, flickering, staring at you, copying your typing, a fake second
   cursor, peeking in from the screen edge, whispers, fake Windows notifications, and "Bongo Cat (Not
-  Responding)" (it greys out and ignores your keys, then snaps back drumming)
+  Responding)" (it greys out and ignores your keys, then snaps back drumming), sneezing hard enough to shake
+  the whole game, a fit of hiccups, and sitting on top of your text cursor while you type
 - **Bold** (after ~10 min): escapes across every monitor, hopscotches from screen to screen, peekaboo,
   a clone on every monitor, conga lines, bouncing along your taskbars, cat rain, a fake error popup whose
   OK button runs away, alarming fake progress bars, a fake "Installing Cat 2.0" update that reaches 404%, a
   CAPTCHA where every square is the cat and Verify runs away, a hacker terminal, kidnaps your mouse cursor, bullies the window you're
-  using
+  using, a platformer across the tops of your windows, mitosis (every key you press splits off another
+  cat), and laying an egg that hatches
 - **Takeover** (after ~25 min): fake blue screen on every monitor, a ransom note for your pets, a giant
   cat spanning your whole desk, a letter in Notepad, draws hearts with your cursor, makes your windows
   dance, and your desktop **melts**, **shatters**, **flips upside down** or gets **eaten**
@@ -97,7 +99,8 @@ never closes, minimises or types into anything, never clicks, and never changes 
 registry or your wallpaper. It writes only to `%TEMP%\CursedBongo` (the Notepad letter, and each spoken
 line's sound, deleted right after it's read) and the cat's memory in `BepInEx\config\CursedBongo.state.txt`.
 The wrong taskbar clock only reads where your taskbar is and draws over it; it never touches the real
-clock. Fake updates, CAPTCHAs, notifications, terminals and tombstones are drawn by the cat, never real Windows dialogs, and
+clock. The platformer cat only reads where your windows are, and the caret sitter only reads where your
+text cursor is, never what you type. Fake updates, CAPTCHAs, notifications, terminals and tombstones are drawn by the cat, never real Windows dialogs, and
 each ends on its own within 30 seconds, on F10, or when you click it. Desktop snapshots
 for the melt effects are never saved: they stay in memory and are wiped right after the effect. It pauses while a
 fullscreen game or video is in front. Moving the mouse hard breaks free from a cursor kidnap, and holding a

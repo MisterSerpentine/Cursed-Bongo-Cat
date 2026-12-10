@@ -17,13 +17,14 @@ namespace CursedBongo.Core
         public const string Fart = "fart", Scream = "scream", Boing = "boing", Boo = "boo", Heartbeat = "heartbeat",
             Drone = "drone", Glitch = "glitch", Rocket = "rocket", Pop = "pop", Boom = "boom", Laugh = "laugh",
             Meow = "meow", Ding = "ding", Static = "static", Splat = "splat", Creak = "creak", Whoosh = "whoosh",
-            Riser = "riser", Whisper = "whisper", Squeak = "squeak", Flatline = "flatline", Tick = "tick";
+            Riser = "riser", Whisper = "whisper", Squeak = "squeak", Flatline = "flatline", Tick = "tick",
+            Sneeze = "sneeze", Hic = "hic", Squelch = "squelch", Crack = "crack";
 
         /// <summary>All fixed sounds (babble is generated per line of speech).</summary>
         public static readonly string[] All =
         {
             Fart, Scream, Boing, Boo, Heartbeat, Drone, Glitch, Rocket, Pop, Boom, Laugh, Meow, Ding, Static, Splat,
-            Creak, Whoosh, Riser, Whisper, Squeak, Flatline, Tick,
+            Creak, Whoosh, Riser, Whisper, Squeak, Flatline, Tick, Sneeze, Hic, Squelch, Crack,
         };
 
         public static float[] Make(string name, int seed)
@@ -53,6 +54,10 @@ namespace CursedBongo.Core
                 case Squeak: return MakeSqueak(rng);
                 case Flatline: return MakeFlatline(rng);
                 case Tick: return MakeTick(rng);
+                case Sneeze: return MakeSneeze(rng);
+                case Hic: return MakeHic(rng);
+                case Squelch: return MakeSquelch(rng);
+                case Crack: return MakeCrack(rng);
                 default: throw new ArgumentException("unknown sound " + name, nameof(name));
             }
         }
@@ -505,6 +510,79 @@ namespace CursedBongo.Core
             {
                 float t = i / (float)b.Length;
                 b.Add(i, ((float)rng.NextDouble() * 2f - 1f) * (float)Math.Exp(-t * 40) + (float)Math.Sin(i * 6.283 * 3200.0 / Rate) * (float)Math.Exp(-t * 25) * 0.6f);
+            }
+            return b.Done();
+        }
+
+        /// <summary>A breathy "ah..." swell, then a burst of filtered noise: "CHOO".</summary>
+        private static float[] MakeSneeze(Random rng)
+        {
+            var b = new Buf(1.1f);
+            float lp = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float n = (float)(rng.NextDouble() * 2 - 1);
+                if (t < 0.6f)
+                {
+                    lp += (n - lp) * 0.08f; // soft inhale
+                    b.Add(i, lp * (t / 0.6f) * 0.4f);
+                }
+                else
+                {
+                    float u = (t - 0.6f) / 0.5f;
+                    lp += (n - lp) * Lerp(0.9f, 0.2f, u);
+                    b.Add(i, lp * (float)Math.Exp(-u * 4f) * 1.6f);
+                }
+            }
+            return b.Done();
+        }
+
+        /// <summary>A short throaty "hic": a quick pitch jump with a click.</summary>
+        private static float[] MakeHic(Random rng)
+        {
+            var b = new Buf(0.14f);
+            double ph = 0;
+            float f0 = (float)(380 + rng.NextDouble() * 120);
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)b.Length;
+                ph += Lerp(f0, f0 * 1.9f, Math.Min(1f, t * 3f)) / Rate;
+                float env = t < 0.1f ? t / 0.1f : (float)Math.Exp(-(t - 0.1f) * 9f);
+                b.Add(i, ((float)Math.Sin(ph * 6.283) + 0.3f * (float)Math.Sin(ph * 12.566)) * env
+                         + (i < 60 ? (float)(rng.NextDouble() - 0.5) : 0f));
+            }
+            return b.Done();
+        }
+
+        /// <summary>A wet, wobbly squelch: low warbling tone over gurgling noise.</summary>
+        private static float[] MakeSquelch(Random rng)
+        {
+            var b = new Buf(0.5f);
+            double ph = 0;
+            float lp = 0;
+            for (int i = 0; i < b.Length; i++)
+            {
+                float t = i / (float)b.Length;
+                float n = (float)(rng.NextDouble() * 2 - 1);
+                lp += (n - lp) * 0.12f;
+                ph += (120f + 70f * (float)Math.Sin(t * 50f)) / Rate;
+                b.Add(i, ((float)Math.Sin(ph * 6.283) * 0.8f + lp * 1.5f) * (float)Math.Sin(Math.PI * t));
+            }
+            return b.Done();
+        }
+
+        /// <summary>An eggshell crack: a few sharp clicks close together.</summary>
+        private static float[] MakeCrack(Random rng)
+        {
+            var b = new Buf(0.3f);
+            int at = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                at += (int)(Rate * (0.02 + rng.NextDouble() * 0.05));
+                float g = 1f - k * 0.2f;
+                for (int i = 0; i < 300; i++)
+                    b.Add(at + i, (float)(rng.NextDouble() * 2 - 1) * (float)Math.Exp(-i / 40.0) * g);
             }
             return b.Done();
         }

@@ -108,5 +108,47 @@ namespace CursedBongo
         public static void Move(IntPtr h, int x, int y) => SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 
         public static void EnumWindows(EnumWindowsProc cb) => EnumWindowsNative(cb, IntPtr.Zero);
+
+        // ---------------- read-only: window tops and the caret (wave 4) ----------------
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct GUITHREADINFO
+        {
+            public int cbSize, flags;
+            public IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+            public RECT rcCaret;
+        }
+
+        [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+        [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr h, ref POINT p);
+        [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr h);
+        [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int value, int size);
+
+        /// <summary>Has a title (only its length is read, never the text).</summary>
+        public static bool HasTitle(IntPtr h) => GetWindowTextLength(h) > 0;
+
+        /// <summary>Hidden by the shell even though "visible" (background UWP apps, other virtual desktops).</summary>
+        public static bool IsCloaked(IntPtr h)
+        {
+            try { return DwmGetWindowAttribute(h, 14 /* DWMWA_CLOAKED */, out int v, 4) == 0 && v != 0; }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Where the focused app's text caret is, in desktop pixels: position only, never any text. False when the
+        /// app has no Win32 caret (most browsers and Electron apps).
+        /// </summary>
+        public static bool CaretRect(out IntRect caret)
+        {
+            caret = default;
+            var info = new GUITHREADINFO { cbSize = Marshal.SizeOf(typeof(GUITHREADINFO)) };
+            if (!GetGUIThreadInfo(0, ref info) || info.hwndCaret == IntPtr.Zero) return false;
+            var r = info.rcCaret;
+            if (r.Bottom - r.Top <= 0) return false;
+            var p = new POINT { X = r.Left, Y = r.Top };
+            if (!ClientToScreen(info.hwndCaret, ref p)) return false;
+            caret = new IntRect(p.X, p.Y, p.X + Math.Max(1, r.Right - r.Left), p.Y + (r.Bottom - r.Top));
+            return true;
+        }
     }
 }

@@ -43,6 +43,8 @@ namespace CursedBongo
             { "WrongCat", SoundSynth.Meow }, { "MemoryCallback", SoundSynth.Whisper },
             { "Toasts", SoundSynth.Ding }, { "NotResponding", SoundSynth.Glitch }, { "FakeUpdate", SoundSynth.Ding },
             { "Captcha", SoundSynth.Ding }, { "Hacker", SoundSynth.Static }, { "WrongClock", SoundSynth.Tick },
+            { "FakeDeath", SoundSynth.Heartbeat }, { "Platformer", SoundSynth.Boing }, { "CaretSitter", SoundSynth.Squeak },
+            { "Mitosis", SoundSynth.Squelch }, { "Sneeze", SoundSynth.Whisper }, { "Hiccup", SoundSynth.Hic }, { "Egg", SoundSynth.Creak },
         };
 
         /// <summary>The ghost's echoing voice: every line it says (babble or speech) gets repeats.</summary>
