@@ -25,7 +25,11 @@ namespace CursedBongo
         private Coroutine _running;
         private CatEvent _current;
         private float _now, _nextEvent = 20f, _pausedUntil, _nextFullscreenCheck, _eventStarted, _sessionPeak, _savedMinutesAt;
-        private bool _fullscreen, _greeted;
+        private bool _fullscreen, _greeted, _announced;
+        private float _meanGap = 55f, _nextAppCheck, _nextMoodLine;
+
+        /// <summary>The cat's mood, energy and urge to act: decides WHEN it does its own tricks, and leans WHICH.</summary>
+        public CatMind Mind { get; }
         private string _forceOnce;
 
         public bool Running => _running != null;
@@ -54,8 +58,11 @@ namespace CursedBongo
             _director = new Director(catalog.Select(e => e.Spec).ToList(), new System.Random());
             _memoryPath = memoryPath;
 
-            ctx.R.Cat.OnTap.AddListener(_ =>
+            Mind = new CatMind(new System.Random(), Hour);
+            ctx.R.Cat.OnTap.AddListener(n =>
             {
+                // The cat's own taps during a trick (drum solo, caret sitter) aren't you.
+                if (!Running) Mind.Tap(n);
                 ctx.RecentTaps.Add(Time.unscaledTime);
                 if (ctx.RecentTaps.Count > 40) ctx.RecentTaps.RemoveAt(0);
             });
@@ -95,6 +102,23 @@ namespace CursedBongo
                 if (fs && Running) AbortCurrent();
             }
 
+            if (on)
+            {
+                _meanGap = Director.MeanGap(_meter.Value, _c.Intensity) * Plugin.Chaos.GapScale * DevGapScale;
+                bool quiet = DevPaused || _fullscreen || Panicked || Blocked();
+                Mind.Tick(dt, Hour, _meanGap, frozen: Running || quiet);
+                if (!quiet && _now >= _nextAppCheck)
+                {
+                    _nextAppCheck = _now + 3f;
+                    Mind.ForegroundApp(Win32.ForegroundProcessName());
+                }
+                if (!quiet && !Running && _now >= _nextMoodLine)
+                {
+                    string line = Mind.TakeLine();
+                    if (line != null) { _c.Say(line); _nextMoodLine = _now + 8f; Plugin.Log.LogInfo($"mind: {Mind.Mood} says \"{line}\""); }
+                }
+            }
+
             if (Running)
             {
                 FollowSpeech();
@@ -102,7 +126,18 @@ namespace CursedBongo
                 return;
             }
             if (!on || DevPaused || _fullscreen || _now < _pausedUntil || Blocked()) return;
-            if (_now < _nextEvent && _forceOnce == null) return;
+            if (_forceOnce == null)
+            {
+                if (_now < _nextEvent) return;
+                if (!Debugging && !Mind.WantsToAct) return;
+                // Sometimes the cat announces it's up to something, and acts a moment later.
+                if (!Debugging && !_announced)
+                {
+                    _announced = true;
+                    string intent = Mind.Intent();
+                    if (intent != null) { _c.Say(intent); _nextEvent = _now + UnityEngine.Random.Range(2f, 4f); return; }
+                }
+            }
 
             StartNext();
         }
@@ -143,15 +178,17 @@ namespace CursedBongo
 
             // The level's tier floor only changes what the director may pick: the meter (and the peak the cat
             // remembers for next session) stays its own value.
-            var spec = _director.Pick(_now, EffectiveTier, a, forced, p.RareScale);
-            bool debugging = !string.IsNullOrEmpty(Plugin.DebugEvent.Value);
-            _nextEvent = _now + (debugging ? 5f : _director.NextGap(_meter.Value, _c.Intensity) * p.GapScale * DevGapScale);
-            if (spec == null || !_byName.TryGetValue(spec.Name, out var ev)) return;
+            var spec = _director.Pick(_now, EffectiveTier, a, forced, p.RareScale, s => Mind.Bias(s.Name));
+            _announced = false;
+            // The mind paces the cat; this is only a breather (or the fixed debug cadence).
+            _nextEvent = _now + (Debugging ? 5f : 4f);
+            if (spec == null || !_byName.TryGetValue(spec.Name, out var ev)) { _nextEvent = _now + 10f; return; }
+            Mind.Acted();
 
             _director.Record(spec, _now);
             _meter.Add(ControlMeter.EventBump);
             _c.Memory.Seen.Add(spec.Name);
-            Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier})");
+            Plugin.Log.LogInfo($"takeover: {spec.Name} (control {_meter.Value:0}, tier {_meter.Tier}, mood {Mind.Mood}, energy {Mind.Energy:0.00})");
             Launch(ev, false, false);
         }
 
@@ -195,7 +232,11 @@ namespace CursedBongo
 
         public bool IgnoreCooldowns { get => _director.IgnoreCooldowns; set => _director.IgnoreCooldowns = value; }
         public CatEvent Current => _current;
-        public float NextEventIn => Math.Max(0f, _nextEvent - _now);
+        public float NextEventIn => Debugging ? Math.Max(0f, _nextEvent - _now) : Math.Max(_nextEvent - _now, Mind.SecondsToAct(_meanGap));
+        public float MeanGap => _meanGap;
+
+        private static bool Debugging => !string.IsNullOrEmpty(Plugin.DebugEvent.Value);
+        private static float Hour { get { var t = DateTime.Now; return t.Hour + t.Minute / 60f; } }
         public IReadOnlyList<string> History => _director.History;
         public int MeterTier => _meter.Tier;
         public int EffectiveTier => DevTierOverride > 0 ? DevTierOverride : Plugin.Chaos.EffectiveTier(_meter.Tier);
@@ -308,6 +349,7 @@ namespace CursedBongo
             Sfx.StopAll(); // also drops speech still rendering, so nothing plays after F10 (the panic line below still does)
             AbortCurrent();
             _pausedUntil = _now + PanicPauseSeconds;
+            Mind.Panicked(PanicPauseSeconds);
             _c.Say(Lines.Panic.Next());
             Plugin.Log.LogInfo("takeover: panic, pausing 10 minutes");
         }

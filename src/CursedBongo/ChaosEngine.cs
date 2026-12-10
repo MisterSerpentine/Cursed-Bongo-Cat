@@ -29,6 +29,11 @@ namespace CursedBongo
         /// <summary>True while a takeover event owns the cat.</summary>
         public Func<bool> Busy = () => false;
 
+        /// <summary>The cat's mind: how chatty it is, what it says, and whether it's napping (no stalking then).</summary>
+        public Func<float> ChatterScale = () => 1f;
+        public Func<string> MoodChatter = () => null;
+        public Func<bool> Napping = () => false;
+
         public bool Raging => _rage.TapsPerSecond > 5f;
         /// <summary>Stalking, or still sliding home afterwards: the takeover waits for both.</summary>
         public bool Stalking => _stalking || _returning;
@@ -113,15 +118,15 @@ namespace CursedBongo
             }
 
             // Idle stalker, with a cooldown so idle time also gets mutations.
-            if (!Mutating && !_stalking && _now >= _nextStalk && _rage.SecondsSinceTap > 25f / Intensity) StartStalking();
+            if (!Mutating && !_stalking && _now >= _nextStalk && _rage.SecondsSinceTap > 25f / Intensity && !Napping()) StartStalking();
             if (_stalking) Stalk(dt);
 
             if (_now >= _nextChatter)
             {
-                _nextChatter = _now + Random.Range(20f, 45f) / Math.Max(1f, Intensity * 0.7f);
+                _nextChatter = _now + Random.Range(20f, 45f) / Math.Max(1f, Intensity * 0.7f) * ChatterScale();
                 string proc = Win32.ForegroundProcessName();
                 string cat = AppRoast.Category(proc);
-                string line = cat != null && Random.value < 0.5f ? Lines.Roast(cat) : Lines.Generic.Next();
+                string line = MoodChatter() ?? (cat != null && Random.value < 0.5f ? Lines.Roast(cat) : Lines.Generic.Next());
                 Plugin.Log.LogInfo($"chaos: says \"{line}\" (fg={proc})");
                 PartyShare.Say(_r, line);
             }

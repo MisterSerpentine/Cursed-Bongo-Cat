@@ -194,6 +194,9 @@ namespace CursedBongo
                 blocked: () => _takeover.Panicked || Plugin.Chaos.Level <= 0 || _fullscreen, save: _takeover.SaveMemory);
             _takeover.Completed = _ => _judge.Survived();
             _chaos.Busy = () => _takeover.Running;
+            _chaos.ChatterScale = () => _takeover.Mind.ChatterScale;
+            _chaos.MoodChatter = () => _takeover.Mind.Chatter();
+            _chaos.Napping = () => _takeover.Mind.Mood == Mood.Sleepy;
             _menu = ModSettingsMenu.TryBuild();
             _roam = new RoamController(_desk, this, () => _takeover.Running || _show.Running || _chaos.Stalking,
                 () => _takeover.Panicked, () => _real.IsForegroundFullscreen());

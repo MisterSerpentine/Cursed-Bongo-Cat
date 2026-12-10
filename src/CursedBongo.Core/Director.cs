@@ -61,7 +61,7 @@ namespace CursedBongo.Core
         /// <summary>The most recent events, oldest first.</summary>
         public IReadOnlyList<string> History => _history;
 
-        public EventSpec Pick(float now, int tier, Abilities a, string forced = null, float rareScale = 1f)
+        public EventSpec Pick(float now, int tier, Abilities a, string forced = null, float rareScale = 1f, Func<EventSpec, float> bias = null)
         {
             if (!string.IsNullOrEmpty(forced))
             {
@@ -78,7 +78,7 @@ namespace CursedBongo.Core
 
             var fresh = pool.Where(e => !_history.Contains(e.Name)).ToList();
             if (fresh.Count == 0) return pool.OrderBy(e => _lastRun.TryGetValue(e.Name, out var t) ? t : float.MinValue).First();
-            return Weighted(fresh);
+            return Weighted(fresh, bias);
         }
 
         public void Record(EventSpec e, float now)
@@ -94,6 +94,13 @@ namespace CursedBongo.Core
             float c = Math.Min(Math.Max(control, 0f), 100f);
             float baseGap = 20f + (float)_rng.NextDouble() * 70f;
             return baseGap / Math.Max(1f, intensity) * (1f - 0.5f * c / 100f);
+        }
+
+        /// <summary>The average of NextGap: what the cat's urge is paced against.</summary>
+        public static float MeanGap(float control, float intensity)
+        {
+            float c = Math.Min(Math.Max(control, 0f), 100f);
+            return 55f / Math.Max(1f, intensity) * (1f - 0.5f * c / 100f);
         }
 
         private bool OnCooldown(EventSpec e, float now) => !IgnoreCooldowns && CooldownLeft(e, now) > 0f;
@@ -112,13 +119,14 @@ namespace CursedBongo.Core
             && (!n.HasFlag(Needs.Stretch) || a.StretchOk)
             && (!n.HasFlag(Needs.RealTricks) || a.RealTricks);
 
-        private EventSpec Weighted(List<EventSpec> pool)
+        private EventSpec Weighted(List<EventSpec> pool, Func<EventSpec, float> bias)
         {
-            double total = pool.Sum(e => Math.Max(0.0001, e.Weight));
+            double W(EventSpec e) => Math.Max(0.0001, e.Weight * (bias == null ? 1f : Math.Max(0f, bias(e))));
+            double total = pool.Sum(W);
             double r = _rng.NextDouble() * total;
             foreach (var e in pool)
             {
-                r -= Math.Max(0.0001, e.Weight);
+                r -= W(e);
                 if (r <= 0) return e;
             }
             return pool[pool.Count - 1];

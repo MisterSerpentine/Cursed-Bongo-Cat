@@ -35,6 +35,13 @@ quit. It gets bolder the longer you use it:
   cat spanning your whole desk, a letter in Notepad, draws hearts with your cursor, makes your windows
   dance, and your desktop **melts**, **shatters**, **flips upside down** or gets **eaten**
 - **Rare**: about 1 in 100. You'll know.
+- **Moods (3.0)**: there's no timer. The cat has energy that follows the clock (sleepy at night, lively in
+  the afternoon) and runs down as it plays, and a mood that changes with what you do. It naps and snores,
+  gets the zoomies and does several tricks in a row, gets curious when you switch apps, gets mischievous
+  when you've been typing a while, pesters you when you ignore it and greets you when you come back. Wake
+  it with a typing storm and it's grumpy. After F10 it sulks, and a few minutes later it gets even. Each
+  mood leans towards its own kind of trick, and sometimes the cat warns you ("heh.") a moment before.
+  It only looks at how much you type and which app is in front, never what you type.
 - **Gaslighting** (from Spicy up): every taskbar clock shows the wrong time for 20 seconds, and the cat
   fakes its own death (flatline, a tombstone) and comes back as a ghost for a few minutes.
 

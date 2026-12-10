@@ -291,6 +291,19 @@ namespace CursedBongo
             Label($"level {Plugin.Chaos.Level} {Plugin.Chaos.Name}{(Plugin.DevLevelOverride >= 0 ? " (override)" : "")}");
             Label("history: " + string.Join(", ", t.History));
 
+            var m = t.Mind;
+            Label($"mood {m.Mood} ({m.MoodLeft:0} s left)   energy {m.Energy:0.00}   urge {m.Urge:0.00}/{m.Threshold:0.00}   avg gap {t.MeanGap:0} s");
+            Label($"activity {m.Activity:0.0} taps/s   idle {m.SecondsSinceTap:0} s");
+            BeginRow();
+            foreach (Mood mood in Enum.GetValues(typeof(Mood))) Item(mood.ToString(), () => m.DevSetMood(mood), m.Mood == mood);
+            EndRow();
+            BeginRow();
+            Label("energy");
+            foreach (var e in new[] { 0.1f, 0.5f, 0.9f }) Button(e.ToString("0.0"), () => m.DevSetEnergy(e));
+            Button("fill urge", m.DevFillUrge);
+            Button("sulk, then revenge", () => m.Panicked(0f));
+            EndRow();
+
             BeginRow();
             Label($"control {t.Control:0}");
             foreach (int dv in new[] { -50, -10, 10, 50 }) Button((dv > 0 ? "+" : "") + dv, () => t.SetControl(t.Control + dv));
