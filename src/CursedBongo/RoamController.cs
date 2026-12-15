@@ -40,6 +40,7 @@ namespace CursedBongo
             float now = Time.unscaledTime;
             if (now < _next) return;
             _next = now + 1f;
+            if (_desk.Holding) return; // the game is switching screens: let it finish before stretching again
 
             if (_desk.CheckStretchLost()) _layoutKey = null; // roaming starts again on a later tick
             bool busy = _busy();
@@ -64,7 +65,7 @@ namespace CursedBongo
             if (_desk.Roaming)
             {
                 // Panic and fullscreen apps can't wait for an event to finish (the takeover aborts those anyway).
-                if (!want && (!busy || panicked || fullscreen)) { _desk.StopRoaming(); return; }
+                if (!want && (!busy || panicked || fullscreen)) { _desk.StopRoaming(Why(inputs)); return; }
                 if (!busy && _layoutKey != null && key != _layoutKey)
                 {
                     Plugin.Log.LogInfo("desktop: monitors changed, re-stretching");
@@ -81,6 +82,11 @@ namespace CursedBongo
                 _host.StartCoroutine(_desk.StartRoaming());
             }
         }
+
+        private static string Why(RoamInputs i) =>
+            i.Panicked ? "panic" : i.Fullscreen ? "fullscreen app" : i.MenuOpen ? "game menu open" : i.RecentlyReset ? "F1 reset"
+            : !i.ModeAuto ? "multi-monitor setting" : !i.TakeoverOn ? "takeover off" : !i.LevelOn ? "chaos level 0"
+            : !i.StretchHealthy ? "stretch failed" : i.Monitors < 2 ? "one monitor" : "?";
 
         /// <summary>The cat strolls its resting spot over to a random point on a random monitor.</summary>
         private void Wander(float now)

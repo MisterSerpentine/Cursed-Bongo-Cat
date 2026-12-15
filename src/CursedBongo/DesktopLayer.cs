@@ -57,10 +57,24 @@ namespace CursedBongo
 
         /// <summary>False once a stretch failed its health check this session (then the cat only hops).</summary>
         public bool StretchHealthy => !_healthFailed;
+
+        /// <summary>The mod has the window on another monitor (for the dev menu).</summary>
+        public bool Hopped => _hopped;
         public bool HopAvailable => Plugin.MultiMonitor.Value != MultiMonitorMode.Off && Layout.Monitors.Count >= 2;
 
-        /// <summary>True while the window is stretched or away from its home monitor (the out-of-bounds patch reads this).</summary>
+        /// <summary>
+        /// True while the mod has the window stretched or hopped off its home monitor (the out-of-bounds, position-save
+        /// and displaced patches read this). Never true for a window the game itself placed.
+        /// </summary>
         public static bool Active { get; private set; }
+
+        /// <summary>The mod hopped the window to another monitor (only then does it ever move it back).</summary>
+        private bool _hopped;
+
+        /// <summary>The game is (or just was) switching screens itself: don't stretch, hop or roam until this time.</summary>
+        private float _holdUntil;
+        public bool Holding => Time.unscaledTime < _holdUntil;
+        private const float SwitchHoldSeconds = 4f;
 
         public static DesktopLayer Instance { get; private set; }
 
@@ -68,6 +82,67 @@ namespace CursedBongo
         public void ReturnHomeNow()
         {
             try { StopRoaming(); Unstretch(); HopHome(); } catch (Exception e) { Plugin.Log.LogError($"desktop: return home failed: {e}"); }
+        }
+
+        // ---------------- the game's own screen switch ----------------
+
+        /// <summary>Set while we replay a screen switch we held back: let that one through.</summary>
+        private bool _replaying;
+        private Action _pendingSwitch;
+        private bool _pendingIsSetDisplay;
+
+        /// <summary>
+        /// The game is about to move its window (settings dropdown, F8, the first-run screen picker, or a display
+        /// change). Returns true to let it run now. While the mod has the window stretched or hopped, the switch is
+        /// held back until the window is home and every canvas is re-pinned, then replayed: otherwise the game would
+        /// take a stretched window as "the monitor the user wants" and the cat's UI would stay shifted.
+        /// </summary>
+        public bool BeforeGameSwitch(Action replay, bool isSetDisplay)
+        {
+            if (_replaying) return true;
+            _holdUntil = Time.unscaledTime + SwitchHoldSeconds; // also cancels a Stretch still waiting to place the window
+            if (_pendingSwitch != null)
+            {
+                // Already waiting to switch: the newest choice wins (but a display re-check never replaces a user's pick).
+                if (isSetDisplay || !_pendingIsSetDisplay) { _pendingSwitch = replay; _pendingIsSetDisplay = isSetDisplay; }
+                return false;
+            }
+            if (!Active && !Roaming)
+            {
+                _anchor = null;
+                return true;
+            }
+            if (!_host || !_host.isActiveAndEnabled) { ReturnHomeNow(); return true; }
+            Plugin.Log.LogInfo("desktop: the game is switching screens, going home first");
+            _pendingSwitch = replay;
+            _pendingIsSetDisplay = isSetDisplay;
+            _host.StartCoroutine(SwitchAfterHome());
+            return false;
+        }
+
+        private IEnumerator SwitchAfterHome()
+        {
+            ReturnHomeNow();
+            _anchor = null; // the old home's resting spot means nothing on the new one
+            for (int i = 0; i < 120 && _pendingPin != null; i++) yield return null;
+            yield return null;
+            var replay = _pendingSwitch;
+            _pendingSwitch = null;
+            _holdUntil = Time.unscaledTime + SwitchHoldSeconds;
+            _replaying = true;
+            try { replay?.Invoke(); }
+            catch (Exception e) { Plugin.Log.LogError($"desktop: replaying the game's screen switch failed: {e}"); }
+            finally { _replaying = false; }
+            AfterGameSwitch();
+        }
+
+        /// <summary>The game placed its window: forget any stale idea of where it is.</summary>
+        public void AfterGameSwitch()
+        {
+            _holdUntil = Time.unscaledTime + SwitchHoldSeconds;
+            if (Stretched) return; // only if the game moved a stretched window behind our back; CheckStretchLost handles it
+            _hopped = false;
+            Refresh();
         }
 
         /// <summary>After an event: stay stretched while roaming, otherwise go home as before.</summary>
@@ -82,7 +157,7 @@ namespace CursedBongo
         /// <summary>Stretch over every monitor and stay there. Releases the stretch's render hold once settled.</summary>
         public IEnumerator StartRoaming()
         {
-            if (Roaming) yield break;
+            if (Roaming || Holding) yield break;
             Refresh();
             if (!StretchAvailable || Layout.Monitors.Count < 2 || _hwnd == IntPtr.Zero) yield break;
             Roaming = true;
@@ -96,12 +171,12 @@ namespace CursedBongo
         }
 
         /// <summary>Puts the cat's frame back on the home monitor (if it wandered off), then shrinks the window home.</summary>
-        public void StopRoaming()
+        public void StopRoaming(string why = null)
         {
             if (!Roaming) return;
             Roaming = false;
             _generation++; // cancels a Stretch that is still waiting to place the window
-            Plugin.Log.LogInfo("desktop: roaming stopped");
+            Plugin.Log.LogInfo("desktop: roaming stopped" + (why != null ? $" ({why})" : ""));
             var f = GameRefs.Frame;
             if (f) f.DOKill(); // a wander in flight would keep sliding toward a stretched-space target
             if (Stretched && f && MonitorUnder(f.position) != Home)
@@ -139,6 +214,25 @@ namespace CursedBongo
             if (Stretched && f && MonitorUnder(f.position) == Home) _anchor = ToDesktop(f.position);
         }
 
+        /// <summary>
+        /// While roaming: an event or the stalker left the cat somewhere else on the desktop. Move its resting spot
+        /// there (kept on a monitor), so the clean-up that follows doesn't snap it back across the screens.
+        /// Returns true if the spot moved.
+        /// </summary>
+        public bool AdoptCatSpot(Transform root, Vector3 homeLocal)
+        {
+            var f = GameRefs.Frame;
+            if (!Roaming || !Stretched || Holding || !f || !root || !root.parent) return false;
+            if (root.localScale.sqrMagnitude < 0.01f) return false; // vanished (Teleport): reappearing at home is fine
+            var delta = root.position - root.parent.TransformPoint(homeLocal);
+            if (delta.sqrMagnitude < 4f) return false;
+            f.DOKill();
+            f.position = new Vector3(f.position.x + delta.x, f.position.y + delta.y, f.position.z);
+            KeepOnCurrentMonitor(f, 150f);
+            TrackAnchor();
+            return true;
+        }
+
         /// <summary>Moves the cat's resting spot (the game's drag frame) to a point in Unity coordinates.</summary>
         public void MoveFrameTo(Vector3 unityPos)
         {
@@ -171,7 +265,17 @@ namespace CursedBongo
             Plugin.Log.LogInfo($"desktop: {Layout.Monitors.Count} monitors, bounds {Layout.Bounds} ({string.Join(" | ", Layout.Monitors)})");
         }
 
-        private int Home => Mathf.Clamp(PlayerPrefs.GetInt(MainMonitorKey, 0), 0, Layout.Monitors.Count - 1);
+        /// <summary>The monitor the user picked in the game's settings (the game's default is the primary monitor).</summary>
+        private int Home
+        {
+            get
+            {
+                int fallback = 0;
+                for (int i = 0; i < Layout.Monitors.Count; i++)
+                    if (Layout.Monitors[i].Left == 0 && Layout.Monitors[i].Top == 0) { fallback = i; break; }
+                return Mathf.Clamp(PlayerPrefs.GetInt(MainMonitorKey, fallback), 0, Layout.Monitors.Count - 1);
+            }
+        }
 
         /// <summary>Re-reads monitors and the window (monitors can be plugged in, F8 can move the window).</summary>
         public void Refresh()
@@ -186,6 +290,7 @@ namespace CursedBongo
                 int cx = (_window.Left + _window.Right) / 2, cy = (_window.Top + _window.Bottom) / 2;
                 int i = Layout.IndexAt(cx, cy);
                 _windowMonitor = i >= 0 ? i : Home;
+                if (_windowMonitor == Home) _hopped = false;
             }
             UpdateActive();
         }
@@ -194,7 +299,7 @@ namespace CursedBongo
 
         public IEnumerator Stretch()
         {
-            if (Stretched || !StretchAvailable || _hwnd == IntPtr.Zero) yield break;
+            if (Stretched || !StretchAvailable || Holding || _hwnd == IntPtr.Zero) yield break;
             int gen = ++_generation;
             // If a shrink was just done (F9 cutting a stretched event short), let Unity catch up with it first:
             // stretching while that resize is still pending leaves the backbuffer at the old, small size.
@@ -210,6 +315,7 @@ namespace CursedBongo
                 Pin(ps, px, py);
                 _pendingPin = null;
             }
+            if (Holding) yield break; // the game started switching screens while we waited
             var before = Native.WindowRect(_hwnd);
             var snap = Snapshot();
             if (Layout.Monitors.Count > 1)
@@ -275,14 +381,19 @@ namespace CursedBongo
 
         public bool HopTo(int monitor)
         {
-            if (Stretched || !HopAvailable || monitor < 0 || monitor >= Layout.Monitors.Count || monitor == _windowMonitor) return false;
+            if (Stretched || Holding || !HopAvailable || monitor < 0 || monitor >= Layout.Monitors.Count || monitor == _windowMonitor) return false;
             MoveTo(monitor);
+            _hopped = monitor != Home;
+            UpdateActive();
             return true;
         }
 
+        /// <summary>Brings a window the mod hopped away back home. Never moves a window the game placed itself.</summary>
         public void HopHome()
         {
-            if (!Stretched && _windowMonitor != Home) MoveTo(Home);
+            if (!Stretched && _hopped) MoveTo(Home);
+            _hopped = false;
+            UpdateActive();
         }
 
         private void MoveTo(int monitor)
@@ -291,10 +402,11 @@ namespace CursedBongo
             else TransparentWindow.OSInstance?.MoveWindowToMonitor(monitor);
             _windowMonitor = monitor;
             _window = Native.WindowRect(_hwnd);
+            if (monitor == Home) { _hopped = false; GameWindowSync.MarkPlaced(); }
             UpdateActive();
         }
 
-        private void UpdateActive() => Active = Stretched || _windowMonitor != Home;
+        private void UpdateActive() => Active = Stretched || _hopped;
 
         // ---------------- coordinates ----------------
 

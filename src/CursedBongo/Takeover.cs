@@ -232,6 +232,7 @@ namespace CursedBongo
 
         public bool IgnoreCooldowns { get => _director.IgnoreCooldowns; set => _director.IgnoreCooldowns = value; }
         public CatEvent Current => _current;
+        public float CurrentSeconds => _current != null ? _now - _eventStarted : 0f;
         public float NextEventIn => Debugging ? Math.Max(0f, _nextEvent - _now) : Math.Max(_nextEvent - _now, Mind.SecondsToAct(_meanGap));
         public float MeanGap => _meanGap;
 

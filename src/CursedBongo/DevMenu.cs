@@ -164,6 +164,7 @@ namespace CursedBongo
             }
             EndRow();
             Label(Time.unscaledTime < _flashUntil ? "> " + _flash : " ");
+            Label(NowLine());
             int header = _rows.Count;
             var headerRows = _rows.ToList();
 
@@ -256,16 +257,35 @@ namespace CursedBongo
         private IEnumerable<CatEvent> Filtered(int filter) => _d.Takeover.Catalog.Where(e =>
             filter == 0 || (filter <= 3 && e.Spec.Tier == filter && !e.Spec.Rare) || (filter == 4 && e.Spec.Rare) || (filter == 5 && e.Spec.RemoteSafe));
 
+        /// <summary>What the cat is doing right now, on every tab.</summary>
+        private string NowLine()
+        {
+            var t = _d.Takeover;
+            var parts = new List<string>();
+            if (t.Current != null) parts.Add($"{t.Current.Spec.Name}{(t.CurrentIsRemote ? " (friend)" : "")} {t.CurrentSeconds:0}s");
+            if (_d.Show.Running) parts.Add("F9 show");
+            if (_d.Chaos.Stalking) parts.Add("stalking");
+            if (_d.Chaos.Raging) parts.Add("rage");
+            if (_d.Party.Fighting) parts.Add("cat fight");
+            var amb = _d.Ambient.Running.ToList();
+            if (amb.Count > 0) parts.Add(string.Join("+", amb));
+            if (parts.Count == 0) parts.Add(t.Running ? "event" : $"idle, next in {t.NextEventIn:0}s");
+            var d = _d.Desk;
+            string where = d.Roaming ? "roaming" : d.Stretched ? "stretched" : d.Hopped ? "hopped" : "home";
+            return $"now: {string.Join(" | ", parts)}   [{where}, mon {d.CurrentMonitor + 1}]";
+        }
+
         private void DrawEvents()
         {
-            Button("Abort current event", () => { _d.Takeover.AbortCurrent(); Flash("aborted"); });
+            var cur = _d.Takeover.Current;
+            Button(cur != null ? $"Abort {cur.Spec.Name}" : "Abort current event", () => { _d.Takeover.AbortCurrent(); Flash("aborted"); });
             Choice(Filters, _filter, i => { _filter = i; _page = 0; });
             foreach (var ev in Filtered(_filter))
             {
                 var s = ev.Spec;
                 float cd = _d.Takeover.CooldownLeft(ev);
                 BeginRow();
-                Label($"{s.Name} T{s.Tier}{(s.Rare ? " rare" : "")}{(s.RemoteSafe ? " R" : "")}{(cd > 0 ? $" cd{cd:0}" : "")}");
+                Item($"{(cur == ev ? ">> " : "")}{s.Name} T{s.Tier}{(s.Rare ? " rare" : "")}{(s.RemoteSafe ? " R" : "")}{(cd > 0 ? $" cd{cd:0}" : "")}", null, cur == ev);
                 Label(s.Needs == Needs.None ? "" : s.Needs.ToString());
                 Button("Run", () =>
                 {

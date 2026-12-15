@@ -36,6 +36,8 @@ namespace CursedBongo
                 var fg = Native.Foreground();
                 if (fg == IntPtr.Zero || Native.Pid(fg) == _ownPid) return false;
                 if (ShellClasses.Contains(Native.ClassName(fg))) return false;
+                // A maximized window covers a monitor that has no taskbar too; it isn't a fullscreen app.
+                if (Native.IsZoomed(fg)) return false;
                 return CoversItsMonitor(Native.WindowRect(fg));
             }
             catch { return false; }

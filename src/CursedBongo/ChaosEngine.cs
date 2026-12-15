@@ -188,6 +188,14 @@ namespace CursedBongo
             if (caught) PartyShare.Say(_r, Lines.Caught.Next());
             var root = _fx.Root;
             root.DOKill();
+            // Roaming: the cat stays where the chase ended instead of zipping back across the monitors.
+            if (DesktopLayer.Instance != null && DesktopLayer.Instance.AdoptCatSpot(root, _g.HomeLocalPos))
+            {
+                _g.Restore(_r);
+                _fx.ForgetTilts();
+                ReleaseRender();
+                return;
+            }
             _returning = true;
             root.DOLocalMove(_g.HomeLocalPos, 0.25f).SetEase(Ease.OutBack)
                 .OnComplete(() => { _g.Restore(_r); _fx.ForgetTilts(); });

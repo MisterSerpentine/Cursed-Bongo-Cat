@@ -96,6 +96,7 @@ namespace CursedBongo
             OnCleanUp.Clear();
             Try(() => Fakes?.Clear());
             Try(() => Desk.Settle());
+            Try(() => Desk.AdoptCatSpot(R.CatRoot, G.HomeLocalPos));
             Try(() => G.Restore(R));
             Try(() => Fx.ForgetTilts());
             Try(ReleaseRendering);

@@ -64,18 +64,20 @@ namespace CursedBongo
             Voice.Value = voiceMode; Babble.Value = babble;
             DebugEvent = Config.Bind("Takeover", "DebugEvent", "", "Testing: force this event name every ~5 s. Leave empty.");
 
-            try
+            // One at a time: a game update that renames one method must not take the others down with it.
+            var harmony = new Harmony("com.cursedbongo.mod");
+            var patched = new System.Collections.Generic.List<string>();
+            foreach (var patch in new[]
             {
-                var h = new Harmony("com.cursedbongo.mod");
-                h.PatchAll(typeof(OutOfBoundsPatch));
-                h.PatchAll(typeof(RecordPositionPatch));
-                h.PatchAll(typeof(QuitPatch));
-                h.PatchAll(typeof(ResetPatch));
-                h.PatchAll(typeof(DisplacedPatch));
-                h.PatchAll(typeof(TapFreezePatch));
-                Log.LogInfo("harmony: patched OutOfBoundsFix, RecordPosition, OnApplicationQuit, Reset, IsDisplaced, Cat.Tap");
+                typeof(OutOfBoundsPatch), typeof(RecordPositionPatch), typeof(QuitPatch), typeof(ResetPatch),
+                typeof(DisplacedToMonitorPatch), typeof(LegacyDisplacedPatch), typeof(SetDisplayPatch), typeof(SwitchScreenPatch),
+                typeof(TapFreezePatch),
+            })
+            {
+                try { if (harmony.CreateClassProcessor(patch).Patch()?.Count > 0) patched.Add(patch.Name); }
+                catch (System.Exception e) { Log.LogError($"harmony: {patch.Name} failed, the cat may get pulled back on-screen: {e}"); }
             }
-            catch (System.Exception e) { Log.LogError($"harmony: patch failed, the cat may get pulled back on-screen: {e}"); }
+            Log.LogInfo("harmony: patched " + string.Join(", ", patched));
 
             try
             {
